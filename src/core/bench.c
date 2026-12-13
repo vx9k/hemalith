@@ -1,5 +1,6 @@
 #include "bench.h"
 #include "ambi_decode.h"
+#include "health.h"
 #include "jobs.h"
 #include "mem.h"
 #include "mesher.h"
@@ -11,7 +12,14 @@
 
 #include <math.h>
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
+
+static int cmp_double(const void *a, const void *b)
+{
+    double x = *(const double *)a, y = *(const double *)b;
+    return (x > y) - (x < y);
+}
 
 int bench_run(uint32_t seed)
 {
@@ -163,6 +171,22 @@ int bench_run(uint32_t seed)
            order);
     mem_free(mix);
     sound_destroy(snd);
+
+    /* One body's health step, the costliest one a player meets often:
+     * running, in AF, bleeding from an artery. Five runs of 10 s each from
+     * the same start; the median keeps a scheduler hiccup out of it. */
+    health *hb = mem_alloc(sizeof *hb); /* ~30 KB */
+    health_env he = {0};
+    double runs[5] = {0};
+    for (int r = 0; r < 5; r++) {
+        health_bench_body(hb, &he, seed);
+        t0 = os_now();
+        for (int i = 0; i < 600; i++) health_step(hb, &he, 1.0 / 60.0);
+        runs[r] = (os_now() - t0) / 600.0;
+    }
+    qsort(runs, 5, sizeof runs[0], cmp_double);
+    printf("  health step: %.1f us/tick (running, AF, a cut artery; median of 5 x 10 s)\n", runs[2] * 1e6);
+    mem_free(hb);
 
     physics_destroy(&ph);
     mem_free(in);

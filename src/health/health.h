@@ -500,6 +500,13 @@ void health_step(health *h, const health_env *e, double dt);
  * ~75 ms; the game calls it once per spawn, tests only when they want it. */
 void health_settle(health *h);
 
+/* The body --bench times: a settled, varied body running at 4 m/s in
+ * 2 degrees C air, in atrial fibrillation and bleeding from a cut leg
+ * artery, so each step pays for the circuit's sub-steps, an irregular
+ * conduction, a wound draining the circuit and the heat balance at once.
+ * Fills env to match. */
+void health_bench_body(health *h, health_env *e, uint32_t seed);
+
 /* Scales and filters movement input by what the body can do. */
 typedef struct {
     float move_scale;     /* multiply requested speed */
