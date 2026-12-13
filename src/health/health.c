@@ -182,7 +182,11 @@ static float severinghaus(float po2)
 static float dehydration(const health *h) { return maxf(0.0f, 1.0f - h->water / WATER_NORMAL); }
 static float hct(const health *h) { return h->blood > 0.05f ? h->rbc / h->blood : 0.0f; }
 float health_hb(const health *h) { return hct(h) * 33.3f; }
-static float vo2max_l(float metab_gain) { return VO2MAX_W * metab_gain / J_PER_ML_O2 * 0.06f; }
+/* Training lifts the aerobic ceiling by up to a sixth (VO2max 60 -> 69
+ * mL/kg/min) and the power held at threshold with it. */
+static float aero_gain(const health *h) { return h->base.metab_gain * (1.0f + 0.15f * h->fitness); }
+
+static float vo2max_l(float gain) { return VO2MAX_W * gain / J_PER_ML_O2 * 0.06f; }
 
 /* Opioid the brain sees: naloxone takes its receptors while it lasts. */
 static float opioid_free(const health *h) { return h->naloxone > 0.0f ? 0.03f * h->opioid : h->opioid; }
@@ -3969,6 +3973,21 @@ static void spend_sa_reserve(health *h, float sa, float fdt)
     else h->sa_reserve = minf(1.0f, h->sa_reserve + fdt / 120.0f);
 }
 
+/* Training: work past ~half of VO2max builds fitness over a few game
+ * days of an hour or two's hard effort, and it fades with a half-life of
+ * about two weeks without (Coyle et al. 1984, CREDITS.md; the rates are
+ * compressed to the game's days). A fit heart
+ * holds more blood and squeezes harder, so each beat moves more and the
+ * resting rate falls by up to a fifth. */
+static void step_training(health *h, float ex, float gh)
+{
+    const float before = h->fitness;
+    h->fitness += (0.1f * ramp(ex, 0.45f, 0.8f) * (1.0f - h->fitness) - 0.002f * h->fitness) * gh;
+    h->fitness = fclamp(h->fitness, 0.0f, 1.0f);
+    if (before < 0.5f && h->fitness >= 0.5f) health_log(h, "Training shows: a slower resting pulse, more in reserve");
+    if (before >= 0.4f && h->fitness < 0.4f) health_log(h, "Out of training: your fitness is fading");
+}
+
 /* Organs mending on the survival clock. */
 static void organ_recover(health *h, float dehyd, float gh)
 {
@@ -4029,8 +4048,8 @@ void health_step(health *h, const health_env *e, double dt)
     const int arrest = !health_rhythm_perfusing(h->rhythm);
 
     /* ---- metabolism: power demand, stamina, VO2, lactate */
-    const float bmr = BMR_W * h->base.metab_gain, crit_power = CRIT_POWER * h->base.metab_gain,
-                vo2max_w = VO2MAX_W * h->base.metab_gain;
+    const float bmr = BMR_W * h->base.metab_gain, crit_power = CRIT_POWER * aero_gain(h),
+                vo2max_w = VO2MAX_W * aero_gain(h);
     float p = bmr * (1.0f + 0.1f * maxf(0.0f, h->temp - 37.0f));
     int swimming = e->submerged > 0.5;
     if (awake) {
@@ -4058,7 +4077,7 @@ void health_step(health *h, const health_env *e, double dt)
     h->wbal = fclamp(h->wbal, 0.0f, WPRIME);
     h->power = lag(h->power, minf(p, aer_max), dt, 25.0); /* VO2 on-kinetics */
     h->vo2 = h->power / J_PER_ML_O2 * 0.06f;
-    float vo2_frac = h->vo2 / vo2max_l(h->base.metab_gain);
+    float vo2_frac = h->vo2 / vo2max_l(aero_gain(h));
     float do2_rel = (h->co / 4.8f) * cao2_rel;
     if (do2_rel < 0.5f) h->lactate += (0.5f - do2_rel) * 0.05f * fdt; /* shock: tissues starved of oxygen */
     /* Prolonged severe hypoperfusion poisons the heart and vessels
@@ -4124,6 +4143,7 @@ void health_step(health *h, const health_env *e, double dt)
     /* Exercise intensity for the heart's strain: central command at once,
      * the metabolic part following oxygen uptake. */
     const float ex = fclamp(0.35f * minf(p / vo2max_w, 1.0f) + 0.65f * vo2_frac, 0.0f, 1.0f);
+    step_training(h, ex, gh);
     /* Out cold or swimming, the body lies flat. Coming round, it lies a
      * while, then sits up hunched before it stands. Otherwise it is held
      * as the posture says. */
@@ -4158,6 +4178,8 @@ void health_step(health *h, const health_env *e, double dt)
     ai.noise_amp = h->base.vary ? h->base.symp_noise : 0.0f;
     ai.brain_ok = h->organ[ORG_BRAIN] >= 0.15f;
     autonomic_out ao = {0};
+    /* A trained heart rests on more vagal tone. */
+    h->ans.t0 = 60.0f / (h->base.hr_rest * (1.0f - 0.2f * h->fitness));
     auto_step(&h->ans, &ai, dt, &h->vrng, &ao);
     h->symp = ao.symp;
     step_catechol(h, dt);
@@ -4231,9 +4253,9 @@ void health_step(health *h, const health_env *e, double dt)
     /* Contractility: the nerves, adrenaline, and a myocardium that is
      * damaged, starved, acidotic, strained or poisoned by long shock. VT's
      * wide beat squeezes out of step; pulseless VT barely at all. */
-    float emax = ao.emax * (1.0f + 1.2f * beta) * h->organ[ORG_HEART] * (h->lactate > 8.0f ? 0.8f : 1.0f) *
-                 (h->sao2 < 0.6f ? 0.3f + 0.7f * h->sao2 / 0.6f : 1.0f) / (1.0f + 0.02f * h->strain) /
-                 (1.0f + 0.25f * h->shock_debt * h->shock_debt);
+    float emax = ao.emax * (1.0f + 1.2f * beta) * (1.0f + 0.2f * h->fitness) * h->organ[ORG_HEART] *
+                 (h->lactate > 8.0f ? 0.8f : 1.0f) * (h->sao2 < 0.6f ? 0.3f + 0.7f * h->sao2 / 0.6f : 1.0f) /
+                 (1.0f + 0.02f * h->strain) / (1.0f + 0.25f * h->shock_debt * h->shock_debt);
     if (h->rhythm == RHYTHM_VT) emax *= 0.55f;
     else if (h->rhythm == RHYTHM_PVT) emax *= 0.15f;
     /* A stunned myocardium squeezes weakly for hours after a code (Kern et
@@ -4692,6 +4714,7 @@ const health_debug_kind HEALTH_DEBUG_KINDS[HEALTH_DEBUG_COUNT] = {
     {"dissection", "Torn aorta (type A)", HDBG_SYSTEMIC, BP_CHEST, -1},
     {"dissection-b", "Torn aorta (type B)", HDBG_SYSTEMIC, BP_CHEST, -1},
     {"long-qt", "Low potassium, magnesium (long QT)", HDBG_SYSTEMIC, BP_HEAD, ORG_KIDNEYS}, /* Heart's page is full */
+    {"trained", "Weeks of training", HDBG_SYSTEMIC, BP_CHEST, ORG_LUNGS},
 };
 
 int health_debug_find(const char *name)
@@ -4834,6 +4857,10 @@ void health_injure(health *h, int kind, int part)
         h->dvt = maxf(h->dvt, 0.6f);
         h->dvt_leg = BP_LLEG;
         health_log(h, "Debug: clot in the left leg's deep veins");
+        break;
+    case 56: /* trained: the heart and muscles of weeks of hard exercise */
+        h->fitness = 1.0f;
+        health_log(h, "Debug: trained");
         break;
     case 55: /* long-qt: a few days of diarrhoea and drink; torsades follows in a minute or so */
         h->potassium = minf(h->potassium, 2.5f);
@@ -5155,7 +5182,9 @@ int health_organ_status(const health *h, int organ, char *buf, size_t n)
         } else if (h->strain > 4.0f) {
             s = "strained";
             sev = sev > 1 ? sev : 1;
-        } else s = f > 0.85f ? "sinus rhythm" : "weakened";
+        } else if (f <= 0.85f) {
+            s = "weakened";
+        } else s = h->fitness > 0.5f ? "sinus, trained" : "sinus rhythm";
         break;
     case ORG_LUNGS:
         if (h->ptx_tension > 5.0f) {
@@ -5323,6 +5352,7 @@ static const wire_field HEALTH_FIELDS[] = {
     WIRE_I32R(health, tdp, 0, 1),
     H(tdp_risk),
     H(tdp_due),
+    H(fitness),
     H(brain_o2),
     H(ich),
     H(ich_rate),
