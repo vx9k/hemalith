@@ -376,9 +376,36 @@ static float approach(float cur, float target, float dt, float tau)
     return cur + (target - cur) * (1.0f - expf(-dt / tau));
 }
 
+/* Prints a twelve-lead from the vest's monitor, or puts the printout
+ * away. It needs the vest on and its knob off OFF. */
+static void ecg12_toggle(hud_state *s, const health *h)
+{
+    if (s->ecg12) {
+        s->ecg12 = 0;
+        return;
+    }
+    const char *why = h->defib.phase == DEFIB_OFF       ? "The vest's monitor prints a 12-lead: G puts it on"
+                      : h->defib.knob == DEFIB_KNOB_OFF ? "Turn the vest's knob on to print a 12-lead"
+                                                        : NULL;
+    if (why) {
+        snprintf(s->msg, sizeof s->msg, "%s", why);
+        s->msg_age = 0.0f;
+        return;
+    }
+    s->ecg12_ok = health_ecg12(h, &s->ecg12_beat);
+    s->ecg12_hr = h->hr;
+    s->ecg12_trop = h->troponin;
+    s->ecg12 = 1;
+    snprintf(s->msg, sizeof s->msg, "12-lead printed: Q puts it away");
+    s->msg_age = 0.0f;
+}
+
 void hud_update(hud_state *s, const health *h, float dt)
 {
     s->clock = fmodf(s->clock + dt, 3600.0f);
+    if (s->ecg12_req) ecg12_toggle(s, h);
+    s->ecg12_req = 0;
+    if (h->defib.phase == DEFIB_OFF || h->defib.knob == DEFIB_KNOB_OFF) s->ecg12 = 0;
     alert cur[HUD_ALERTS] = {0};
     int n = h->dead ? 0 : collect_alerts(h, cur, s->debug ? 3 : 6);
     hud_alert next[HUD_ALERTS] = {0};
@@ -1094,6 +1121,55 @@ static void device(ui *u, const health *h, hud_state *s, float x, float y, float
                                                  : "Off: the screen is dark.");
 }
 
+/* One lead's printed beat in a cell, in ink on the paper. */
+static void ecg12_cell(ui *u, const hud_state *s, int lead, float x, float y, float w, float hh)
+{
+    const uint32_t ink = ui_rgba(30, 30, 40, 255);
+    ui_text(u, x + 2, y + 1, 1, ink, ecg12_lead_name(lead));
+    const float mid = y + hh * 0.55f, px_mv = 18.0f, cols = w - 4.0f;
+    float prev = mid;
+    for (int c = 0; c < (int)cols; c++) {
+        const float t = (float)c / cols * ECG12_BEAT_S;
+        const float v = s->ecg12_ok ? ecg12_sample(&s->ecg12_beat, lead, t) : 0.0f;
+        const float py = mid - v * px_mv;
+        const float lo = fminf(prev, py), hi = fmaxf(prev, py);
+        ui_rect(u, x + 2 + (float)c, lo, 1, fmaxf(hi - lo, 1.0f), ink);
+        prev = py;
+    }
+}
+
+/* The printout over the panel's first two columns: pink paper and its
+ * grid, the machine's reading, a beat per lead in the usual 3 by 4
+ * layout, the rhythm strip of lead II under them. */
+static void ecg12_print(ui *u, const health *h, const hud_state *s, float x, float y, float w, float hh)
+{
+    ui_rect(u, x, y, w, hh, ui_rgba(250, 236, 236, 255));
+    /* A small square every 4 px, a big one every fifth. */
+    for (int i = 0; (float)i * 4.0f < w; i++)
+        ui_rect(u, x + (float)i * 4.0f, y, 1, hh, i % 5 ? ui_rgba(242, 205, 205, 255) : ui_rgba(228, 150, 150, 255));
+    for (int i = 0; (float)i * 4.0f < hh; i++)
+        ui_rect(u, x, y + (float)i * 4.0f, w, 1, i % 5 ? ui_rgba(242, 205, 205, 255) : ui_rgba(228, 150, 150, 255));
+    const uint32_t ink = ui_rgba(30, 30, 40, 255);
+    char buf[96] = {0};
+    snprintf(buf, sizeof buf, "12-LEAD   HR %.0f   Troponin T %.0f ng/L (normal under 14)", (double)s->ecg12_hr,
+             (double)s->ecg12_trop);
+    ui_rect(u, x, y, w, 23, ui_rgba(250, 236, 236, 230));
+    ui_text(u, x + 4, y + 3, 1, ink, buf);
+    ecg12_reading(&s->ecg12_beat, s->ecg12_ok, buf, sizeof buf);
+    ui_text(u, x + 4, y + 13, 1, strstr(buf, "ACUTE") ? ui_rgba(190, 20, 20, 255) : ink, buf);
+    static const int LAYOUT[3][4] = {{LEAD_I, LEAD_AVR, LEAD_V1, LEAD_V4},
+                                     {LEAD_II, LEAD_AVL, LEAD_V2, LEAD_V5},
+                                     {LEAD_III, LEAD_AVF, LEAD_V3, LEAD_V6}};
+    const float cw = w / 4.0f, ch = (hh - 24.0f - 40.0f) / 3.0f;
+    for (int r = 0; r < 3; r++)
+        for (int c = 0; c < 4; c++) ecg12_cell(u, s, LAYOUT[r][c], x + (float)c * cw, y + 24 + (float)r * ch, cw, ch);
+    const float ry = y + hh - 38;
+    ui_text(u, x + 2, ry, 1, ink, "II");
+    trace_scroll(u, h->ecg, h->wave_pos, HEALTH_WAVE_LEN / 2, x + 14, ry + 2, w - 18, 26, -0.6f, 1.6f, ink);
+    ui_text(u, x + w - ui_text_width("Q puts it away", 1) - 4, y + hh - 9, 1, ui_rgba(120, 60, 60, 255),
+            "Q puts it away");
+}
+
 /* Without the vest the column is free: a note where the device goes,
  * and the compressor's strip at its foot once that is on. */
 static void device_slot(ui *u, const health *h, hud_state *s, float x, float y, float w, float hh)
@@ -1224,6 +1300,8 @@ static void panel(ui *u, const health *h, hud_state *s)
     sy += 10;
     float loss = h->bleed_ext + h->bleed_int;
     ui_textf(u, ox, sy, 1, loss >= 5.0f ? SEV[3] : C_DIM, "Blood loss %.0f mL/min", (double)loss);
+
+    if (s->ecg12) ecg12_print(u, h, s, x0 + 2, top - 3, c3 - 7 - x0, 198);
 
     /* Column 3: the vest's defibrillator, only while it is worn. */
     if (h->defib.phase != DEFIB_OFF) device(u, h, s, c3, top, COL3_W, foot - 5 - top);

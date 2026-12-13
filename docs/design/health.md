@@ -88,6 +88,20 @@ the body dissolves the clot itself, about one in eight by four hours.
 The opened muscle is stunned and recovers over hours. A hard blow to the
 chest can tear the LAD shut. The debug menu has one of each.
 
+With the vest on and its knob on, Q in the panel prints a twelve-lead
+ECG (`ecg12.c`). It shows one representative beat per lead, as monitors
+print them, built from each lead's normal P, QRS and T (lead II's tall
+R, aVR all negative, the R growing from V1 to V5), plus what disease
+adds: the ST offset from the J point, a deep Q and a smaller R over dead
+wall (as the wall dies through, over hours), a T turned over in the
+hours after the artery opens, and a wide QRS for a ventricular beat. The
+lead II rhythm strip runs under them. The machine's reading names the
+wall of an acute infarct from ST elevation in two neighbouring leads, or
+an old one from Q waves. The header carries troponin T: damage to heart
+muscle from any cause spills it into the tissue fluid, and the lymph
+carries it to the blood, so the level passes 14 ng/L about an hour
+after an infarct, reaches hundreds within hours and clears over days.
+
 Creative and spectator freeze the body as it was: no step, no falls,
 no creatures hunting it, until a mode with a body resumes it where it
 stood. Adrenaline speeds the heart only into the headroom left below

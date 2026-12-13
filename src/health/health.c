@@ -3408,6 +3408,48 @@ static void step_infarct(health *h, float fdt)
     }
 }
 
+int health_ecg12(const health *h, ecg12_beat *out)
+{
+    memset(out, 0, sizeof *out);
+    const int r = h->rhythm;
+    if (h->dead || r == RHYTHM_VF || r == RHYTHM_ASYSTOLE) return 0;
+    health_st_leads(h, out->st);
+    out->qt = fclamp(h->cond.apd + 0.08f, 0.25f, 0.6f);
+    out->wide = r == RHYTHM_VT || r == RHYTHM_PVT || r == RHYTHM_AVB3 || r == RHYTHM_MOBITZ2 || h->cond.last_ectopic ||
+                h->cond.paced;
+    out->no_p = r == RHYTHM_AF || r == RHYTHM_FLUTTER || r == RHYTHM_VT || r == RHYTHM_PVT || r == RHYTHM_SVT;
+    if (h->mi_artery == MI_NONE) return 1;
+    /* Q waves come as the wall dies through (hours); the T wave turns
+     * over in the hours after the artery opens, or late in a wall left
+     * shut. */
+    const float q = ramp(h->mi_dead, 0.2f, 0.7f);
+    const float inv = h->mi_open ? ramp(h->mi_open_min, 30.0f, 360.0f) : ramp(h->mi_min, 720.0f, 2880.0f);
+    for (int i = 0; i < LEAD_COUNT; i++) {
+        const float f = infarct_facing(h->mi_artery, i);
+        if (f < 0.3f) continue;
+        out->q[i] = q * minf(f, 1.0f);
+        out->t_inv[i] = inv * minf(f, 1.0f);
+    }
+    return 1;
+}
+
+/* Troponin follows damage to the heart muscle wherever it comes from (a
+ * clot, a starved heart, a bruise, shocks): the cells spill it into the
+ * tissue fluid over hours and the lymph carries it to the blood, so the
+ * blood's level rises from about an hour after the damage, peaks within
+ * a day and clears over days (CREDITS.md). */
+#define TROP_NG 15000.0f /* ng/L in the blood per unit of the heart lost */
+static void step_troponin(health *h, float fdt)
+{
+    const float injury = h->scar + (1.0f - h->organ[ORG_HEART]) + infarct_share(h->mi_artery) * h->mi_dead;
+    if (injury > h->trop_injury) h->trop_cells += injury - h->trop_injury;
+    h->trop_injury = injury;
+    const float out_cells = h->trop_cells * fdt / (4.0f * 3600.0f), out_lymph = h->trop_lymph * fdt / (4.0f * 3600.0f);
+    h->trop_cells -= out_cells;
+    h->trop_lymph += out_cells - out_lymph;
+    h->troponin = h->troponin * expf(-fdt / (30.0f * 3600.0f)) + TROP_NG * out_lymph;
+}
+
 void health_heart_attack(health *h, int artery)
 {
     if (h->dead || artery <= MI_NONE || artery >= MI_COUNT || mi_shut(h)) return;
@@ -4175,6 +4217,7 @@ void health_step(health *h, const health_env *e, double dt)
     step_tension(h, (float)dt);
     step_tamponade(h, (float)dt);
     step_infarct(h, (float)dt);
+    step_troponin(h, (float)dt);
 
     step_brain(h, cao2_rel, dehyd, dt);
 
@@ -4933,6 +4976,10 @@ static const wire_field HEALTH_FIELDS[] = {
     H(mi_min),
     H(mi_open_min),
     H(mi_dead),
+    H(trop_injury),
+    H(trop_cells),
+    H(trop_lymph),
+    H(troponin),
     H(apnea_time),
     H(gasp_timer),
     H(power),

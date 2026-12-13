@@ -56,6 +56,12 @@ void infarct_st(int artery, float st_mv, float out[LEAD_COUNT])
     for (int i = 0; i < LEAD_COUNT; i++) out[i] = PATTERN[a][i] * st_mv;
 }
 
+float infarct_facing(int artery, int lead)
+{
+    if (artery <= MI_NONE || artery >= MI_COUNT || lead < 0 || lead >= LEAD_COUNT) return 0.0f;
+    return PATTERN[artery][lead];
+}
+
 const char *infarct_name(int artery)
 {
     switch (artery) {

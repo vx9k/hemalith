@@ -448,7 +448,7 @@ static void controls_screen(ctx *c)
         {"Q", "Drop item (Ctrl: stack)"},
         {"Tab / I", "Inventory and crafting"},
         {"H / G / J", "Health panel / vest / shock"},
-        {"[ ] K Y", "Vest: turn the knob, charge, sync"},
+        {"[ ] K Y Q", "Vest: knob, charge, sync, 12-lead"},
         {"; ' / , .", "Pacer: current / rate"},
         {"U / Z  - =", "Compressor: on / start; depth"},
         {"E / R", "Eat / drink"},

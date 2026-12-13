@@ -53,6 +53,10 @@ float infarct_reopen_rate(void);
  * that face it, lowered in those opposite. */
 void infarct_st(int artery, float st_mv, float out[LEAD_COUNT]);
 
+/* How squarely a lead faces the artery's wall: > 0 facing it (the share
+ * of the injury current it shows), < 0 opposite. */
+float infarct_facing(int artery, int lead);
+
 /* "Front wall (LAD)" and "LAD"; "" for none. */
 const char *infarct_name(int artery);
 const char *infarct_short(int artery);

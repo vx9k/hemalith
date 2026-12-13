@@ -50,6 +50,7 @@
 #include "autonomic.h"
 #include "circulation.h"
 #include "conduction.h"
+#include "ecg12.h"
 #include "infarct.h"
 #include "inventory.h"
 #include "medbag.h"
@@ -394,6 +395,11 @@ typedef struct health {
     int mi_artery; /* mi_artery, MI_NONE for none */
     int mi_open; /* the clot has cleared */
     float mi_min, mi_open_min, mi_dead;
+    /* Troponin: heart muscle that dies spills it into the tissue fluid,
+     * which drains to the blood over hours. Damage seen so far (0..2),
+     * then what is waiting in the dead cells and in the lymph, and ng/L
+     * in the blood. */
+    float trop_injury, trop_cells, trop_lymph, troponin;
     float apnea_time, gasp_timer;
 
     /* Metabolism and temperature. */
@@ -845,6 +851,9 @@ int health_heart_stopped(const health *h);
 void health_heart_attack(health *h, int artery);
 /* mV the ST segment sits off the baseline in each of the twelve leads. */
 void health_st_leads(const health *h, float out[LEAD_COUNT]);
+/* The beat a twelve-lead ECG prints for this heart now. 0 (and a flat
+ * beat) when the heart has no organised beat to print: VF, asystole. */
+int health_ecg12(const health *h, ecg12_beat *out);
 /* The warning that the heart has stopped, 0..1: 0 while it pumps or once
  * the body is out; while it doesn't and the body is still awake it beats
  * at 1 Hz, about the rate the heart last had, between 0.2 and 1. */

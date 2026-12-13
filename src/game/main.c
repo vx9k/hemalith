@@ -88,6 +88,7 @@ typedef struct {
     int ui_rclick;      /* right button pressed, for the inventory screen */
     double scroll;
     int panel;          /* health panel open */
+    int ecg12;          /* Q in the panel: print a twelve-lead, or put it away */
     int sel_part;       /* body part selected in the panel */
     int treat;          /* treatment requested, -1 none */
     int vest_key;       /* a vest or compressor key (G J [ ] K Y, U Z - =) outside the panel; -1 none */
@@ -279,6 +280,7 @@ static void key_cb(SDL_Window *win, int key, int sc, int action, int mods)
         else if (key == SDL_SCANCODE_M) g_in.treat = TREAT_MORPHINE;
         else if (key == SDL_SCANCODE_O) g_in.treat = TREAT_NALOXONE;
         else if (key == SDL_SCANCODE_L) g_in.treat = TREAT_SPIRITS;
+        else if (key == SDL_SCANCODE_Q) g_in.ecg12 = 1;
     } else if (key == SDL_SCANCODE_G) {
         g_in.vest_key = TREAT_VEST;
     } else if (key == SDL_SCANCODE_J) {
@@ -3259,6 +3261,8 @@ static int draw_overlay(game *g, double dt, double alpha)
     hs->lying = posture_lying(g->pl.posture.kind) && !g->pl.flying && !body_down(g);
     hs->low = g->pl.posture.kind >= POSTURE_KNEEL && g->pl.posture.kind <= POSTURE_PRONE && !g->pl.flying &&
               !body_down(g);
+    hs->ecg12_req = g_in.ecg12;
+    g_in.ecg12 = 0;
     hud_update(hs, &g->hl, g->in_menu ? 0.0f : (float)dt);
     float mx = 0.0f, my = 0.0f;
     cursor_ui(g, &u, fb_w, fb_h, &mx, &my);

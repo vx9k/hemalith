@@ -150,6 +150,7 @@ texture and sound is generated at start-up, and all memory comes from
 | H | Health panel |
 | G / J | Put the defibrillator vest on or take it off / shock now (with the panel closed only once the heart has stopped) |
 | [ ] / K / Y | The vest's knob / charge / sync (in the panel, or with it closed once the heart has stopped) |
+| Q (in the panel) | Print a twelve-lead ECG from the vest's monitor (knob on), or put the printout away |
 | ; ' / , . | The pacer's current down, up / rate down, up (knob on PACE; in the panel, or with it closed once the heart has stopped) |
 | U / Z / - = | Strap the compression device on or take it off / start or stop compressions / depth (Z and - = with the panel closed only once the heart has stopped) |
 | E / R | Eat an apple / drink (standing in or facing water, or holding a water bucket) |
@@ -184,7 +185,11 @@ AED, the manual energies (50, 70, 100, 150, 200, 300, 360 J) and PACE,
 or click a label on the dial. On an energy, K charges, J shocks, Y
 synchronises the shock to the R wave and Disarm dumps the charge. On
 PACE, ; and ' set the pacer's current (0 to 140 mA) and , and . its rate
-(30 to 180 a minute). U straps the
+(30 to 180 a minute). With the knob on, Q prints a twelve-lead ECG over
+the panel's left columns: a beat per lead in the usual 3 by 4 layout,
+the lead II rhythm strip, the machine's reading (ST elevation naming the
+wall of an acute infarct, Q waves an old one) and the blood's troponin,
+which rises from about an hour after heart muscle dies. U straps the
 compression device on (or off) and Z starts or stops it; - and = set its
 depth, shown on its strip at the foot of the right-hand column. G and U
 also work with the panel closed. While the heart is stopped, awake or

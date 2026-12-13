@@ -352,6 +352,19 @@ Myocardial infarction:
   supply of the AV node and the first hour's VF risk of about one in ten
   are textbook values, not taken from one paper; they are tuned, and
   marked so in `src/health/infarct.c`.
+- The twelve leads' normal complexes, the walls the reading groups them
+  into and its thresholds (ST elevation of 0.1 mV in two neighbouring
+  leads; in V2 and V3, 0.15 mV, the lowest of its limits there, which
+  rise to 0.2-0.25 mV for men) follow the Fourth Universal Definition of
+  Myocardial Infarction: Kristian Thygesen, Joseph S. Alpert, Allan S.
+  Jaffe, Bernard R. Chaitman, Jeroen J. Bax, David A. Morrow and Harvey
+  D. White, "Fourth Universal Definition of Myocardial Infarction
+  (2018)", *Circulation* 138(20):e618–e651, 2018.
+  <https://doi.org/10.1161/CIR.0000000000000617>. Troponin's 14 ng/L
+  upper limit is the high-sensitivity troponin T assay's 99th
+  percentile, as used there; its timing (rising from about an hour,
+  peaking within a day, clearing over days) is tuned to that.
+  `src/health/ecg12.c`, `src/health/health.c`, `tests/test_ecg12.c`.
 
 ### Body: the skeleton
 
