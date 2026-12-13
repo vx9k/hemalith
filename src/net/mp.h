@@ -87,7 +87,7 @@ typedef struct {
     dvec3 pos;      /* feet, interpolated */
     int id;
     float yaw, pitch;
-    int flying, sneaking, dead;
+    int flying, sneaking, dead, shivering;
     uint32_t held; /* the item in hand, 0 for none */
     posture pose;  /* how the body is held: kneeling, sitting, lying... */
 } mp_avatar;

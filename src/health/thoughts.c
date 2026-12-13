@@ -93,7 +93,7 @@ static const line LINES[] = {
     {FEEL_COLD, 2, I, "I can't stop shivering."},
     {FEEL_COLD, 2, B, "Your teeth are chattering."},
     {FEEL_COLD, 3, I, "So cold... so tired..."},
-    {FEEL_COLD, 3, B, "You've stopped shivering. That's not good."},
+    {FEEL_COLD, 3, B, "You're shaking too hard to hold anything."},
     {FEEL_COLD, 0, I, "Ah, warmth."},
     {FEEL_COLD, 0, B, "You feel warm again."},
 

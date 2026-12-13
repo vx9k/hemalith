@@ -451,6 +451,7 @@ typedef struct health {
     float valve[4]; /* 0..1 aortic stenosis, aortic regurgitation, mitral stenosis, mitral regurgitation (CV_*) */
     float orth_risk, orth_due; /* summed hazard of fainting on standing, and its threshold */
     float upright_s; /* s on its feet since lying or sitting, to 600 */
+    float shiver; /* W of heat from shivering now */
     float hf; /* 0..1 heart failure: a weak, remodelled left ventricle (after an infarct, or from the start) */
     float ppv; /* mmHg in the lungs' veins, smoothed over the breaths */
     float fitness; /* 0..1 training: built by hard exercise over game days, fading over weeks without */
@@ -891,6 +892,10 @@ void health_aorta_burst(health *h);
 /* s, the QT interval corrected for the heart rate (Bazett): past 0.5 the
  * risk of torsades climbs. */
 float health_qtc(const health *h);
+
+/* 0..1 how hard the body shivers: about 40 W is a visible shake, 300 W
+ * the whole body's. */
+float health_shivering(const health *h);
 /* mV the ST segment sits off the baseline in each of the twelve leads. */
 void health_st_leads(const health *h, float out[LEAD_COUNT]);
 /* The beat a twelve-lead ECG prints for this heart now. 0 (and a flat
