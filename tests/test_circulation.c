@@ -218,6 +218,37 @@ static void test_circ_empty(void)
     mem_free(c);
 }
 
+/* mmHg a compartment holds above the pressure around it, for a body
+ * neither straining nor walking. */
+static float transmural(const circ *c, const circ_input *in, int i)
+{
+    int chest = i <= CC_AO || i == CC_SVC;
+    return c->p[i] - (chest ? in->p_thorax : 0.0f);
+}
+
+/* A heart pumping into bleeding arteries empties its veins below what
+ * they hold unstressed: they flatten rather than suck, so none falls more
+ * than the collapse's couple of mmHg below the pressure around it (a
+ * linear law held the great veins near -4), and the blood they held runs
+ * out instead of staying put. */
+static void test_circ_collapse(void)
+{
+    circ *c = new_circ();
+    circ_input in = rest_input();
+    for (int b = 0; b < CB_COUNT; b++) in.drain_art[b] = 2.0f;
+    double t = 0.0;
+    float lo = 1e9f;
+    for (int i = 0; i < 120 * 60; i++) {
+        pace(&in, t + TICK, 90.0f);
+        circ_step(c, &in, t, TICK);
+        t += TICK;
+        for (int k = 0; k < CC_COUNT; k++) lo = fminf(lo, transmural(c, &in, k));
+    }
+    CHECK(lo > -2.05f);
+    CHECK(circ_volume(c) < 3500.0f);
+    mem_free(c);
+}
+
 /* Standing up, with no reflex to answer it: blood sinks into the legs and
  * the gut, and the heart has less to pump. */
 static void test_circ_standing(void)
@@ -477,6 +508,39 @@ static void test_body_bleed_out_readout(void)
     CHECK(h->dead);
     CHECK(lo >= 0.0f);
     mem_free(h);
+}
+
+/* Bleeding out standing, under its own control, no vessel sucks: outside
+ * the chest none falls more than the collapse below the air around it,
+ * inside it none more than that below a full breath in (-8 mmHg). With a
+ * linear law the arm's veins reached -19 and the right atrium -12. Two
+ * bodies bleeding alike stay alike to the bit. */
+static void test_body_bleed_out_collapse(void)
+{
+    health *a = new_body(4), *b = new_body(4);
+    health_env e = calm_env();
+    live(a, &e, 60.0);
+    live(b, &e, 60.0);
+    for (int k = 0; k < 2; k++) {
+        health *h = k ? b : a;
+        health_cut(h, BP_LLEG, 1.0f, 1, 0.0f);
+        health_cut(h, BP_RLEG, 1.0f, 1, 0.0f);
+    }
+    float lo_chest = 1e9f, lo_out = 1e9f;
+    for (int i = 0; i < 15 * 60 * 60 && !a->dead; i++) {
+        health_step(a, &e, TICK);
+        health_step(b, &e, TICK);
+        for (int k = 0; k < CC_COUNT; k++) {
+            if (k <= CC_AO || k == CC_SVC) lo_chest = fminf(lo_chest, a->cv.p[k]);
+            else lo_out = fminf(lo_out, a->cv.p[k]);
+        }
+    }
+    CHECK(a->dead);
+    CHECK(lo_out > -2.05f);
+    CHECK(lo_chest > -10.05f);
+    CHECK(b->dead && same_bytes(a->cv.v, b->cv.v, sizeof a->cv.v) && a->t == b->t);
+    mem_free(a);
+    mem_free(b);
 }
 
 /* Standing while bleeding, a body faints; it comes round lying where it
@@ -1036,6 +1100,8 @@ void test_circulation_all(void)
     TEST_PART(test_circ_starling);
     TEST_PART(test_circ_dt_split);
     TEST_PART(test_circ_empty);
+    TEST_PART(test_circ_collapse);
+    TEST_PART(test_body_bleed_out_collapse);
     TEST_PART(test_circ_standing);
     TEST_PART(test_circ_beat_means);
     TEST_PART(test_circ_af_kick);

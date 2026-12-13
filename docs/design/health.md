@@ -44,11 +44,25 @@ Creative and spectator freeze the body as it was: no step, no falls,
 no creatures hunting it, until a mode with a body resumes it where it
 stood. Adrenaline speeds the heart only into the headroom left below
 its top rate, so a fright on a run adds about 20 bpm rather than
-pinning the maximum. A drained vessel's pressure is still linear below
-its unstressed volume; the readings floor at zero, but the circuit
-itself still lets a vessel suck. A collapse law alone softens the
-haemorrhage classes (a vein that flattens limits the return rather
-than easing it), so it waits for the calibration pass.
+pinning the maximum. A vessel drained below its unstressed volume
+flattens instead of sucking (#125): its pressure levels off a tuned
+2 mmHg below the pressure around it, and its resistance grows as its
+section shrinks, so a collapsed vena cava chokes the return. That is
+not only a drained circuit's: standing at rest the vena cava already
+sits at about 0.94 of its unstressed volume, so it passes about an
+eighth less on every beat, which the reflex absorbs (the resting
+pressure is unchanged). Lying down, no vessel gets that empty before
+class IV, and the classes are unchanged.
+Standing, the collapse is not what empties the heart after a fifth of
+the blood is gone: the gut's veins sit 20 cm below it with nothing
+around them, so they must hold about 16 mmHg (half a litre more) to
+send blood up, and once the bleeding leaves too little for that the
+vena cava drains back down and the output stops. A real abdomen's
+contents press on those veins with their own column (about 20 mmHg
+at the bladder standing, Cobb et al. 2005), which the circuit doesn't
+have yet; adding it removes the cliff but takes away most of the
+standing pooling the faint, the head rush and the exercise checks are
+tuned on, so it waits for a decision.
 
 ## Clocks
 
