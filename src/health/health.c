@@ -298,11 +298,30 @@ static void start_circulation(health *h)
     h->rbc = h->blood * 0.45f;
 }
 
+/* An exponential threshold for a summed hazard (mean 1), from 32 random
+ * bits. */
+static float due_after(uint32_t bits) { return -logf(((float)(bits >> 8) + 0.5f) * (1.0f / 16777216.0f)); }
+
+/* Sums a rare onset's hazard; 1 once it passes the threshold, which then
+ * starts over. A body saved before thresholds existed draws its own. */
+static int onset_due(health *h, float *risk, float *due, float rate)
+{
+    if (rate <= 0.0f) return 0;
+    if (*due <= 0.0f) *due = due_after(chance_next(&h->rng));
+    *risk += rate;
+    if (*risk < *due) return 0;
+    *risk = 0.0f;
+    *due = due_after(chance_next(&h->rng));
+    return 1;
+}
+
 void health_init(health *h, uint32_t seed)
 {
     memset(h, 0, sizeof *h);
     h->rng = seed;
     h->vrng = hash32(h->rng ^ 0xA5A5A5A5u);
+    h->vte_due = due_after(hash32(seed ^ 0x7E1A0C10u));
+    h->ad_due = due_after(hash32(seed ^ 0xA0127A00u));
     h->base.hr_rest = HR_REST;
     h->base.map_set = MAP_SET;
     h->base.pain_gain = h->base.clot_gain = h->base.metab_gain = 1.0f;
@@ -2499,6 +2518,13 @@ static void step_parts(health *h, const health_env *e, double dt, float gh, int 
             h->part[BP_HEAD].pain += 2.0f;
         }
     }
+    /* A torn aorta's tearing pain, through to the back (here the chest and,
+     * lower down, the belly), easing after the first hours. */
+    if (h->ad_type != AD_NONE) {
+        const float early = h->ad_min < 720.0f ? 1.0f : 0.3f;
+        h->part[BP_CHEST].pain += early * (h->ad_type == AD_TYPE_A ? 7.0f : 4.0f);
+        h->part[BP_ABDOMEN].pain += early * (h->ad_type == AD_TYPE_A ? 2.0f : 5.0f);
+    }
     /* A clot in the lungs hurts with each breath; one in the calf aches. */
     h->part[BP_CHEST].pain += 4.0f * ramp(h->pe, 0.05f, 0.3f);
     if (h->dvt > 0.0f) h->part[h->dvt_leg].pain += 2.0f * ramp(h->dvt, 0.2f, 0.6f);
@@ -3414,10 +3440,7 @@ static void step_vte(health *h, float gh, float dehyd, int walking)
         if (h->part[leg].fracture != FX_NONE && h->part[leg].fracture_heal < 1.0f) broken = leg;
     const float cause = vte_cause(broken, h->still_h, dehyd);
     if (h->dvt <= 0.0f) {
-        /* No draw without a cause: the random stream stays the same for
-         * the bodies (and saved replays) that never risk a clot. */
-        const float onset = vte_onset_rate(cause, h->base.clot_gain);
-        if (onset > 0.0f && frand(h) < onset * gh) {
+        if (onset_due(h, &h->vte_risk, &h->vte_due, vte_onset_rate(cause, h->base.clot_gain) * gh)) {
             h->dvt = 0.05f;
             h->dvt_leg = broken ? broken : (frand(h) < 0.5f ? BP_LLEG : BP_RLEG);
         }
@@ -3445,6 +3468,68 @@ static void step_rv(health *h, float fdt)
     const float load = ramp(h->pa_peak, 30.0f, 48.0f) * (1.0f + ramp(70.0f - h->dbp, 0.0f, 30.0f));
     const float tau = load > h->rv_isch ? 90.0f : 600.0f;
     h->rv_isch = fclamp(h->rv_isch + (minf(load, 1.0f) - h->rv_isch) * minf(1.0f, fdt / tau), 0.0f, 1.0f);
+}
+
+/* The lining tears and blood splits the wall along the aorta. Type A can
+ * shut the right coronary artery as it starts; either type's flap can
+ * narrow an arm's artery. */
+static void aorta_tear(health *h, int type)
+{
+    if (h->dead || h->ad_type != AD_NONE) return;
+    h->ad_type = type;
+    h->ad_min = 0.0f;
+    h->ad_extent = 0.3f;
+    h->ad_burst = 0;
+    h->ad_arm = 0;
+    if (frand(h) < (type == AD_TYPE_A ? 0.4f : 0.15f))
+        h->ad_arm = type == AD_TYPE_B || frand(h) < 0.5f ? BP_LARM : BP_RARM;
+    health_log(h, "A tearing pain rips through the chest into the back");
+    if (type == AD_TYPE_A && frand(h) < 0.1f) health_heart_attack(h, MI_RCA);
+}
+
+/* A burst type A floods the sac around the heart (tamponade) or the
+ * chest; a type B the left chest. */
+void health_aorta_burst(health *h)
+{
+    if (h->ad_type == AD_NONE || h->ad_burst) return;
+    h->ad_burst = 1;
+    if (h->ad_type == AD_TYPE_A && frand(h) < 0.7f) {
+        h->peri_leak = 1.0f; /* the sac's leak at its fullest: aortic blood floods it */
+        health_log(h, "The torn aorta bursts into the sac around the heart");
+    } else {
+        h->part[BP_CHEST].internal += 1500.0f;
+        health_log(h, "The torn aorta bursts into the chest");
+    }
+}
+
+static void step_aorta(health *h, float fdt)
+{
+    if (h->ad_type == AD_NONE) {
+        if (onset_due(h, &h->ad_risk, &h->ad_due, aorta_tear_rate(h->sbp) * fdt))
+            aorta_tear(h, frand(h) < AORTA_SHARE_A ? AD_TYPE_A : AD_TYPE_B);
+        return;
+    }
+    h->ad_min += fdt / 60.0f;
+    h->ad_extent = minf(1.0f, h->ad_extent + (1.0f - h->ad_extent) * aorta_spread_rate(h->sbp) * fdt);
+    if (!h->ad_burst && frand(h) < aorta_burst_rate(h->ad_type, h->sbp, h->ad_min) * fdt) health_aorta_burst(h);
+}
+
+/* The false channel squeezes the true one where branches leave it: a
+ * type B starves the kidneys and the gut, a type A can starve the brain. */
+static void aorta_beds(const health *h, circ_input *ci)
+{
+    const float x = h->ad_extent;
+    if (h->ad_type == AD_TYPE_B) {
+        ci->r_bed[CB_RENAL] *= 1.0f + 1.5f * x;
+        ci->r_bed[CB_SPLANCH] *= 1.0f + 0.8f * x;
+    } else if (h->ad_type == AD_TYPE_A) ci->r_bed[CB_BRAIN] *= 1.0f + 0.3f * x;
+}
+
+void health_arm_bp(const health *h, int arm, float *sys, float *dia)
+{
+    const float f = arm == h->ad_arm && h->ad_type != AD_NONE ? aorta_arm_factor(h->ad_extent) : 1.0f;
+    *sys = h->sbp * f;
+    *dia = h->dbp * (0.5f + 0.5f * f);
 }
 
 static void step_infarct(health *h, float fdt)
@@ -4109,6 +4194,7 @@ void health_step(health *h, const health_env *e, double dt)
     ci.peri_ml = h->peri_ml;
     ci.peri_leak = h->peri_leak;
     ci.pulm_block = h->pe;
+    aorta_beds(h, &ci);
     if (health_cpr_pumping(h)) {
         ci.cpr_p = CPR_MMHG_PER_CM * health_cpr_depth_cm(h->cpr.depth);
         ci.cpr_rate = CPR_RATE;
@@ -4287,6 +4373,7 @@ void health_step(health *h, const health_env *e, double dt)
     step_tamponade(h, (float)dt);
     step_infarct(h, (float)dt);
     step_rv(h, (float)dt);
+    step_aorta(h, (float)dt);
     step_troponin(h, (float)dt);
 
     step_brain(h, cao2_rel, dehyd, dt);
@@ -4503,6 +4590,8 @@ const health_debug_kind HEALTH_DEBUG_KINDS[HEALTH_DEBUG_COUNT] = {
     {"mi-lcx", "Heart attack, side wall (LCx)", HDBG_SYSTEMIC, BP_CHEST, -1},
     {"pe", "Clot in the lungs (massive)", HDBG_SYSTEMIC, BP_CHEST, ORG_LUNGS},
     {"dvt", "Clot in a leg's deep veins", HDBG_SYSTEMIC, BP_LLEG, -1},
+    {"dissection", "Torn aorta (type A)", HDBG_SYSTEMIC, BP_CHEST, -1},
+    {"dissection-b", "Torn aorta (type B)", HDBG_SYSTEMIC, BP_CHEST, -1},
 };
 
 int health_debug_find(const char *name)
@@ -4645,6 +4734,11 @@ void health_injure(health *h, int kind, int part)
         h->dvt = maxf(h->dvt, 0.6f);
         h->dvt_leg = BP_LLEG;
         health_log(h, "Debug: clot in the left leg's deep veins");
+        break;
+    case 53: /* dissection: type A, its flap across the right arm's artery */
+    case 54: /* dissection-b: type B, across the left's */
+        aorta_tear(h, kind == 53 ? AD_TYPE_A : AD_TYPE_B);
+        if (h->ad_type != AD_NONE) h->ad_arm = kind == 53 ? BP_RARM : BP_LARM;
         break;
     default: break;
     }
@@ -4856,6 +4950,14 @@ static void status_tissue(const health *h, int part, status_text *s)
     if (part == BP_CHEST && (h->ptx_tension > 6.0f || h->cv.p_peri > 5.0f || h->pe > 0.35f))
         status_add(s, 2, "neck veins full");
     if (part == h->dvt_leg && h->dvt > 0.3f) status_add(s, 2, "calf swollen, tender");
+    if (part == BP_CHEST && h->ad_type != AD_NONE) status_add(s, 3, "tearing pain to back");
+    /* The two arms' pressures differ when the flap narrows one artery. */
+    if (is_arm(part) && h->ad_type != AD_NONE && h->ad_arm) {
+        float sys = 0.0f, dia = 0.0f;
+        health_arm_bp(h, part, &sys, &dia);
+        status_add(s, part == h->ad_arm ? 2 : 1, "%sBP %.0f/%.0f", part == h->ad_arm ? "weak pulse, " : "", (double)sys,
+                   (double)dia);
+    }
     /* Blood around the heart muffles its sounds (Beck's triad, with the
      * full neck veins and the falling pressure). */
     if (part == BP_CHEST && h->peri_ml > 100.0f) status_add(s, 2, "heart sounds muffled");
@@ -5073,6 +5175,15 @@ static const wire_field HEALTH_FIELDS[] = {
     WIRE_I32R(health, dvt_leg, BP_HEAD, BP_COUNT - 1),
     H(pa_peak),
     H(rv_isch),
+    WIRE_I32R(health, ad_type, AD_NONE, AD_COUNT - 1),
+    WIRE_I32R(health, ad_arm, 0, BP_COUNT - 1),
+    WIRE_I32R(health, ad_burst, 0, 1),
+    H(ad_min),
+    H(ad_extent),
+    H(vte_risk),
+    H(vte_due),
+    H(ad_risk),
+    H(ad_due),
     H(apnea_time),
     H(gasp_timer),
     H(power),

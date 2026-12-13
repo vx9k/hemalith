@@ -47,6 +47,7 @@
 #ifndef HM_HEALTH_H
 #define HM_HEALTH_H
 
+#include "aorta.h"
 #include "autonomic.h"
 #include "circulation.h"
 #include "conduction.h"
@@ -408,6 +409,15 @@ typedef struct health {
     int dvt_leg; /* BP_LLEG or BP_RLEG, the leg the clot is in */
     float pa_peak; /* mmHg, the pulmonary artery's recent systolic peak */
     float rv_isch; /* 0..1 how starved the right ventricle's muscle is */
+    /* Aortic dissection (aorta.h): the tear's type, the arm whose artery
+     * its flap narrows (0 none), whether the wall has burst, minutes since
+     * it tore and how far along the aorta it has spread. */
+    int ad_type, ad_arm, ad_burst;
+    float ad_min, ad_extent;
+    /* Rare onsets (a clot, a tear) come when their hazard, summed over
+     * time, passes a threshold drawn once from the seed: the body's random
+     * stream stays untouched until one happens. */
+    float vte_risk, vte_due, ad_risk, ad_due;
     float apnea_time, gasp_timer;
 
     /* Metabolism and temperature. */
@@ -757,7 +767,7 @@ typedef struct {
 } health_debug_kind;
 
 extern const health_debug_kind HEALTH_DEBUG_KINDS[];
-#define HEALTH_DEBUG_COUNT 53
+#define HEALTH_DEBUG_COUNT 55
 
 /* The debug menu's targets: the seven body parts, then the six organs,
  * then the whole body. Each entry is listed under every target it fits:
@@ -857,6 +867,14 @@ int health_heart_stopped(const health *h);
 /* Shuts one coronary artery (mi_artery) with a clot: a heart attack.
  * Does nothing while one is still shut. */
 void health_heart_attack(health *h, int artery);
+
+/* mmHg an arm's cuff reads: lower on the arm whose artery a torn aorta's
+ * flap narrows. */
+void health_arm_bp(const health *h, int arm, float *sys, float *dia);
+
+/* A torn aorta's wall bursts now (it does on its own by chance; nothing
+ * if it isn't torn or already burst). */
+void health_aorta_burst(health *h);
 /* mV the ST segment sits off the baseline in each of the twelve leads. */
 void health_st_leads(const health *h, float out[LEAD_COUNT]);
 /* The beat a twelve-lead ECG prints for this heart now. 0 (and a flat

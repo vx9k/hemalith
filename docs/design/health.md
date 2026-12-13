@@ -121,6 +121,30 @@ shows the strain as S1 Q3 T3, with T inverted in V1 to V3, and a
 starved right ventricle leaks troponin. The body clears the lungs' clot
 over about five game days.
 
+A pressure past 180 mmHg can tear the aorta's lining (`aorta.c`): type
+A in the ascending aorta (62%, IRAD), type B past the arm arteries. The
+tear spreads along the wall over minutes, faster at a higher pressure.
+Its flap narrows one arm's artery in 40% of type A and 15% of type B,
+and that arm's pressure reads up to 40% lower (`health_arm_bp`, shown
+on both arms' status lines). A type B raises the kidneys' and gut's
+bed resistances, a type A the brain's a little, and a type A can shut
+the RCA as it starts.
+
+The wall bursts at about 1% an hour at an ordinary pressure, matching
+the untreated course (Hirst, Johns and Kime: a fifth dead in a day,
+over a third in two). That is 0.3× at a low pressure and 1.5× at a high
+one, and a fifth of that once the wall has scarred for two days. A
+burst type A goes into the pericardium in 70% of cases (the tamponade
+leak at its fullest, fatal within a minute), otherwise into the chest
+(1.5 L/min). Treatment that lowers the pressure waits for the drug
+engine. Until then, rest and painkillers are what the player has.
+
+Rare onsets (a leg clot, a tear) sum their hazard over time until it
+passes an exponential threshold drawn from the body's seed, rather
+than drawing every step. A body that never becomes at risk keeps
+exactly the random stream it had, so seeded tests and replays don't
+shift when a new rare event is added.
+
 Creative and spectator freeze the body as it was: no step, no falls,
 no creatures hunting it, until a mode with a body resumes it where it
 stood. Adrenaline speeds the heart only into the headroom left below

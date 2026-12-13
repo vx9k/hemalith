@@ -371,7 +371,13 @@ thirst, hunger) run on the survival clock.
   big clot overloads the right ventricle until it fails: full neck
   veins, a racing heart, shock and an arrest with no pulse (PEA). The
   twelve-lead shows the strain (S1 Q3 T3), and the body dissolves the
-  clot over days.
+  clot over days. A hypertensive crisis can tear the aorta's lining
+  (aortic dissection): a tearing pain through to the back. Its flap can
+  narrow one arm's artery, so that arm's pulse is weak and its pressure
+  reads well below the other's; the panel shows both. A tear past the
+  arms (type B) starves the kidneys. The torn wall bursts at about 1% an
+  hour, faster at a high pressure, so rest and easing the pain help. A
+  burst floods the sac around the heart or the chest.
 - **Treatment uses supplies** from a starting kit and from the world:
   leaves give plant fibre and apples, planks give sticks, two fibres make
   an improvised bandage, and two sticks and a fibre make a splint. A
