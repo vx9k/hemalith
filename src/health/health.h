@@ -51,6 +51,7 @@
 #include "conduction.h"
 #include "inventory.h"
 #include "medbag.h"
+#include "shock.h"
 #include <stddef.h>
 #include <stdint.h>
 
@@ -350,6 +351,9 @@ typedef struct health {
     float stun; /* 0..1 of the myocardium stunned by arrest and shocks: recovers over hours */
     float scar; /* 0..1 of it scarred for good (until death) */
     float rosc; /* 0..1, the unsteady spell after the pulse returns: low pressure, re-arrest */
+    /* What a current leaves behind (not in the multiplayer snapshot). */
+    float sa_stun; /* s until a sinus node stunned by an impulse restarts a heart in asystole; 0 none */
+    float resp_stun; /* s the breathing centre, or the chest's tetanus, holds breathing off */
     /* The simulated heart and vessels, its timing and its nerves. */
     float brain_flow; /* the brain's blood flow over its resting flow */
     float plasma_deficit; /* mL the circulating volume is short of this body's normal */
@@ -596,6 +600,35 @@ void health_crush(health *h, int part, double mass_kg, double dt);
  * heat unless the part already has a larger burn. */
 void health_burn(health *h, int part, double omega);
 
+/* Current through the body (health.h's counterpart of IEC 60479-1; the
+ * numbers are open-literature approximations, see shock.h and
+ * CREDITS.md). volts across the contacts at frequency hz (0 = direct
+ * current) for seconds, entering at part from and leaving at part to
+ * (body_part_id, or SHOCK_FEET for both feet); wet is 0 dry, 1 wet
+ * skin, 2 immersed. The path's impedance is this body's own; the
+ * current gives a jolt and pain, burns the skin under each contact
+ * (Joule heating into the Henriques-Moritz integral), tetanises the
+ * chest and may start VF if the shock covers the beat's vulnerable
+ * moment, as commotio cordis's window. Call it once for a shock event
+ * with its whole duration. Returns 1 while the current holds a hand's
+ * grip shut (above the let-go current), so the caller keeps the contact. */
+int health_electrocute(health *h, double volts, double hz, double seconds, int from, int to, int wet);
+
+/* The same for a current forced through the body (a current-limited
+ * source, a test), the skin counted as broken down under each contact. */
+int health_shock_amps(health *h, double amps, double hz, double seconds, int from, int to);
+
+/* A lightning-class impulse: amps through the body for a few hundred
+ * microseconds to milliseconds. Above ~2 A it can depolarise the whole
+ * heart at once (asystole, restarting by itself within seconds to a
+ * minute) and stun the breathing centre for minutes, whose apnoea
+ * without help ends in a hypoxic arrest; smaller ones act as any
+ * shock. Returns as health_electrocute. */
+int health_lightning(health *h, double amps, double seconds, int from, int to);
+
+/* Amps of body current at which this body can no longer let go. */
+double health_letgo_current(const health *h, double hz);
+
 /* Stops the heart in the given pulseless rhythm (RHYTHM_VF, _ASYSTOLE,
  * _PVT or _PEA), as if it had happened on its own; exposed for the debug
  * menu and for items (a taser, a lightning strike) that need to cause an
@@ -680,7 +713,7 @@ typedef struct {
 } health_debug_kind;
 
 extern const health_debug_kind HEALTH_DEBUG_KINDS[];
-#define HEALTH_DEBUG_COUNT 44
+#define HEALTH_DEBUG_COUNT 46
 
 /* The debug menu's targets: the seven body parts, then the six organs,
  * then the whole body. Each entry is listed under every target it fits:

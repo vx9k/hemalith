@@ -816,6 +816,153 @@ void health_burn(health *h, int part, double omega)
     burn_degree(h, part);
 }
 
+/* ------------------------------------------------------------ electric shock */
+
+/* Where this body sits in the population, drawn from its own constitution
+ * so a replay gives the same one (and the mean body the median): more
+ * blood and body water per kg conduct better, so a lower skin impedance;
+ * a body that feels pain more keeps less of a grip against the current. */
+static double shock_z_skin(const health *h)
+{
+    const double u = (double)fclamp((h->base.blood_per_kg - 65.0f) / 10.0f, 0.0f, 1.0f);
+    return -(2.0 * u - 1.0) * 1.645;
+}
+
+static double shock_z_letgo(const health *h)
+{
+    const double u = (double)fclamp((h->base.pain_gain - 0.8f) / 0.4f, 0.0f, 1.0f);
+    return -(2.0 * u - 1.0) * 2.576;
+}
+
+double health_letgo_current(const health *h, double hz) { return shock_letgo_a(hz, shock_z_letgo(h)); }
+
+/* 1 if a shock of this length, starting now, spans the moment of the beat
+ * that commotio cordis found vulnerable (10 to 30 ms before the T wave's
+ * peak). Fish and Geddes: past one cardiac cycle it always does. */
+static int shock_hits_vulnerable(const health *h, double seconds)
+{
+    const double rr = 60.0 / (double)maxf(h->hr, 1.0f);
+    if (seconds >= rr) return 1;
+    const double since = h->t - h->last_r, peak = (double)t_peak(h);
+    for (int k = 0; k < 2; k++) {
+        double lo = peak - 0.03 + k * rr, hi = peak - 0.01 + k * rr;
+        if (since <= hi && since + seconds >= lo) return 1;
+    }
+    return 0;
+}
+
+/* The skin under a contact heats by the current squared through its
+ * resistance, over the patch, into the burn layer (BURN_C of heat, BURN_G
+ * lost to the tissue below); the Henriques-Moritz integral reads the
+ * temperature. Stepped, since an impulse and a long grip differ by orders
+ * of magnitude in time. */
+static double shock_burn_omega(double amps, double ohm, double area, double seconds)
+{
+    const int n = 48;
+    const double dt = seconds / n, q = amps * amps * ohm / area;
+    double t_skin = 33.0, omega = 0.0;
+    for (int i = 0; i < n; i++) {
+        t_skin += (q - (double)BURN_G * (t_skin - 33.0)) * dt / (double)BURN_C;
+        omega += dt * exp(fmin(BURN_LN_P - BURN_E_R / (t_skin + 273.15), 30.0));
+    }
+    return omega;
+}
+
+/* A burn under one contact carrying share (0..1) of the current. */
+static void shock_burn(health *h, int part, double share, double amps, double ohm, double seconds)
+{
+    double omega = shock_burn_omega(amps * share, ohm, shock_patch_area(part), seconds);
+    if (omega < 0.05) return;
+    body_part *p = &h->part[part];
+    float frac = (float)fmin(shock_patch_area(part) / ((double)NINES[part] * (double)BODY_AREA), 0.5);
+    if (p->burn_area < 0.01f) p->burn_area = maxf(frac, 0.02f);
+    health_burn(h, part, omega);
+}
+
+/* The body current is amps; r_from and r_to are the ohms of the skin
+ * under each contact (the heat goes there). impulse is a lightning-class
+ * pulse. Returns 1 while the grip is held shut. */
+static int shock_apply(health *h, double amps, double hz, double seconds, int from, int to, double r_from, double r_to,
+                       int impulse)
+{
+    const double f = shock_heart_factor(from, to);
+    if (h->dead || !(amps > 0.0) || !(seconds > 0.0) || f <= 0.0) return 0;
+    const double heart = amps * f, letgo = health_letgo_current(h, hz);
+    const int grip = amps >= letgo && (is_arm(from) || is_arm(to));
+
+    /* The jolt and the pain, from a twitch to the let-go current. */
+    const float feel = (float)fmin(amps / letgo, 1.0);
+    h->hurt_flash = minf(1.0f, h->hurt_flash + (feel > 0.1f ? 0.1f + 0.5f * feel : 0.0f));
+    const int ends[2] = {from, to};
+    for (int i = 0; i < 2 && feel > 0.1f; i++) {
+        const int first = ends[i] == SHOCK_FEET ? BP_LLEG : ends[i], last = ends[i] == SHOCK_FEET ? BP_RLEG : ends[i];
+        for (int part = first; part <= last; part++)
+            h->part[part].pain_spike = maxf(h->part[part].pain_spike, PAIN_SCALE * feel);
+    }
+    if (feel > 0.1f)
+        health_log(h, grip ? "Electric shock: the hand clamps shut on it" : "Electric shock through the %s and %s",
+                   from == SHOCK_FEET ? "feet" : PART_NAMES_LC[from], to == SHOCK_FEET ? "feet" : PART_NAMES_LC[to]);
+    /* Past 18 mA across the chest its muscles lock and breathing stops
+     * for as long as the current flows (Dalziel 1956, as Fish and Geddes
+     * 2009 report it). Paths with a heart-current factor over 0.3 cross it. */
+    if (f >= 0.3 && amps >= 0.018) h->resp_stun = maxf(h->resp_stun, (float)seconds);
+
+    /* The heart. An impulse's current can stop the whole myocardium at
+     * once; anything else can start VF when it lands in the vulnerable
+     * moment, more readily the longer it lasts and the closer to the heart. */
+    if (health_rhythm_perfusing(h->rhythm)) {
+        if (impulse && (double)frand(h) < shock_standstill_risk(heart)) {
+            stop_heart(h, RHYTHM_ASYSTOLE, AIRWAY_AIR);
+            h->cause = DEATH_CARDIAC;
+            /* Sources give no durations, only "seconds to a minute" for
+             * the sinus node: this model draws 5 to 60 s. */
+            h->sa_stun = 5.0f + 55.0f * frand(h);
+        } else if (shock_hits_vulnerable(h, seconds) &&
+                   (double)frand(h) < shock_vf_risk(heart, (double)h->base.mass, hz, seconds)) {
+            stop_heart(h, RHYTHM_VF, AIRWAY_AIR);
+            h->cause = DEATH_CARDIAC;
+        }
+    }
+    /* The medulla's paralysis outlasts the heart's: 2 to 15 minutes in
+     * this model, so that without breaths most bodies arrest from hypoxia
+     * (Pfortmueller et al. 2012, Kroll et al. 2023). */
+    if (impulse && (double)frand(h) < shock_standstill_risk(amps))
+        h->resp_stun = maxf(h->resp_stun, 120.0f + 780.0f * frand(h));
+
+    /* Burns at each contact. The tissue between them is heated too, but
+     * the muscle damage of a current's path (rhabdomyolysis) waits for
+     * the muscles' energy model.
+     * TODO(B3): "Muscles into physiology" in #189. */
+    for (int i = 0; i < 2; i++) {
+        const double r = i == 0 ? r_from : r_to;
+        if (ends[i] == SHOCK_FEET) {
+            shock_burn(h, BP_LLEG, 0.5, amps, r, seconds);
+            shock_burn(h, BP_RLEG, 0.5, amps, r, seconds);
+        } else shock_burn(h, ends[i], 1.0, amps, r, seconds);
+    }
+    return grip;
+}
+
+int health_electrocute(health *h, double volts, double hz, double seconds, int from, int to, int wet)
+{
+    const double z = shock_z_skin(h), ohm = shock_body_ohm(volts, from, to, wet, z);
+    if (h->dead || !(volts > 0.0) || ohm <= 0.0) return 0;
+    const double patch = shock_patch_ohm(volts, wet, z);
+    return shock_apply(h, volts / ohm, hz, seconds, from, to, patch, patch, 0);
+}
+
+int health_shock_amps(health *h, double amps, double hz, double seconds, int from, int to)
+{
+    const double broken = shock_patch_ohm(1e4, 0, 0.0);
+    return shock_apply(h, amps, hz, seconds, from, to, broken, broken, 0);
+}
+
+int health_lightning(health *h, double amps, double seconds, int from, int to)
+{
+    const double broken = shock_patch_ohm(1e4, 0, 0.0);
+    return shock_apply(h, amps, 0.0, seconds, from, to, broken, broken, 1);
+}
+
 /* ------------------------------------------------------------ treatment */
 
 /* The two treatments that bypass a safeguard: adrenaline, which on a
@@ -1530,6 +1677,19 @@ void health_give_up(health *h)
     die(h, cause);
 }
 
+/* A sinus node stunned by an impulse starts up again by itself. */
+static void step_sa_stun(health *h, float fdt)
+{
+    if (h->rhythm != RHYTHM_ASYSTOLE || h->sa_stun <= 0.0f || h->dead) return;
+    h->sa_stun -= fdt;
+    if (h->sa_stun > 0.0f) return;
+    h->sa_stun = 0.0f;
+    h->rhythm = RHYTHM_SINUS;
+    h->hr = HR_REST;
+    health_rosc(h);
+    health_log(h, "The heart starts beating again by itself");
+}
+
 /* VF's coarseness. Without flow the fibrillating myocardium uses up its
  * energy and the waves shrink (amplitude e-folds in ~4 min); at about a
  * quarter of the first amplitude, ~5 min unsupported, it is no longer told
@@ -1551,6 +1711,7 @@ static void stop_heart(health *h, int rhythm, int airway)
 {
     if (!health_rhythm_perfusing(h->rhythm)) return;
     h->rhythm = rhythm;
+    h->sa_stun = 0.0f;
     h->arrest_time = 0.0f;
     h->vf_coarse = 1.0f;
     h->cause = arrest_cause(h, airway);
@@ -2993,7 +3154,8 @@ static void step_breathing(health *h, const health_env *e, int arrest, int awake
 {
     const float fdt = (float)dt;
     float lung_eff = h->organ[ORG_LUNGS] * (1.0f - h->pneumothorax) * (1.0f - fclamp(h->lung_water / 1.5f, 0.0f, 0.9f));
-    int drive_ok = h->organ[ORG_BRAIN] > 0.08f && !(arrest && h->arrest_time > 20.0f);
+    h->resp_stun = maxf(0.0f, h->resp_stun - fdt);
+    int drive_ok = h->organ[ORG_BRAIN] > 0.08f && !(arrest && h->arrest_time > 20.0f) && h->resp_stun <= 0.0f;
     /* A weight on the chest (or, less, on the belly, splinting the
      * diaphragm) stops the ribs rising: traumatic asphyxia past ~250 kg. */
     float vent = 1.0f - ramp(h->part[BP_CHEST].crush_load + 0.5f * h->part[BP_ABDOMEN].crush_load, 30.0f, 250.0f);
@@ -3700,6 +3862,7 @@ void health_step(health *h, const health_env *e, double dt)
     } else {
         h->arrest_time += fdt;
         h->hr = 0.0f;
+        step_sa_stun(h, fdt);
         /* Every minute without flow stuns the myocardium and scars a
          * little of it; compressions' coronary flow spares most of that. */
         const float starve = health_cpr_pumping(h) ? 0.4f : 1.0f;
@@ -3920,6 +4083,8 @@ const health_debug_kind HEALTH_DEBUG_KINDS[HEALTH_DEBUG_COUNT] = {
     {"flutter", "Atrial flutter", HDBG_SYSTEMIC, BP_HEAD, ORG_HEART},
     {"wpw", "Accessory pathway (WPW)", HDBG_SYSTEMIC, BP_HEAD, ORG_HEART},
     {"svt", "Supraventricular tachycardia", HDBG_SYSTEMIC, BP_HEAD, ORG_HEART},
+    {"shock-ac", "Electric shock (230 V, 1 s)", HDBG_SYSTEMIC, BP_LARM, -1},
+    {"lightning", "Lightning strike", HDBG_SYSTEMIC, BP_LARM, -1},
 };
 
 int health_debug_find(const char *name)
@@ -4040,6 +4205,8 @@ void health_injure(health *h, int kind, int part)
         health_log(h, "Debug: accessory pathway (WPW)");
         break;
     case 43: set_rhythm(h, RHYTHM_SVT); break;
+    case 44: health_electrocute(h, 230.0, 50.0, 1.0, p, SHOCK_FEET, 0); break; /* shock-ac */
+    case 45: health_lightning(h, 2000.0, 2e-4, p, SHOCK_FEET); break; /* lightning */
     default: break;
     }
 }
