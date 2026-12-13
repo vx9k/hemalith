@@ -744,6 +744,9 @@ static void test_bench_body(void)
     health_bench_body(b, &eb, 7u);
     CHECK(ea.speed > 3.0 && ea.on_ground && ea.air_temp < 5.0);
     CHECK(a->rhythm == RHYTHM_AF);
+    /* Settled first: full of blood, at a resting pressure, no spawn transient. */
+    CHECK(fabsf(a->blood - health_blood_normal(a)) < 0.02f);
+    CHECK(a->map > 70.0f && a->map < 110.0f);
     CHECK(a->wound_count == 1 && a->wounds[0].arterial && a->wounds[0].part == BP_LLEG);
     live(a, &ea, 10.0);
     live(b, &eb, 10.0);
