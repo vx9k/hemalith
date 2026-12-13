@@ -175,8 +175,8 @@ drop what you are holding.
 button or its key: B bandage, S splint, D disinfect, P painkiller, A
 antibiotics, C cool a burn, X reduce a dislocation, N adrenaline
 injector, J shock (the AED's override, or a manual charge), M morphine,
-O naloxone spray, L a drink of spirits, V needle decompression of the
-chest, and G to put the defibrillator
+O naloxone spray, L a drink of spirits, V a needle (chest: trapped air;
+belly: blood around the heart), and G to put the defibrillator
 vest on or take it off. Worn, the vest's monitor-defibrillator fills the
 panel's right-hand column: its screen shows the pads' ECG, pressure,
 oximetry and capnography. [ and ] turn its knob through off, monitor,
@@ -352,7 +352,10 @@ thirst, hunger) run on the survival clock.
   squeezes the heart (full neck veins, then the windpipe pushed aside,
   falling pressure, then an arrest). A needle from the medical bag (V in
   the panel) lets the air out, though about a third of the time it is
-  too short for the chest wall and misses.
+  too short for the chest wall and misses. A deep wound over the heart
+  can bleed into the sac around it (tamponade): full neck veins, muffled
+  heart sounds and a sinking pressure. The same needle on the belly,
+  under the breastbone, draws the blood off.
 - **Treatment uses supplies** from a starting kit and from the world:
   leaves give plant fibre and apples, planks give sticks, two fibres make
   an improvised bandage, and two sticks and a fibre make a splint. A

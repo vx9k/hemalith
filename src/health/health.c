@@ -532,6 +532,15 @@ static void ptx_tear(health *h)
     if (h->ptx_valve == PTX_NONE && frand(h) < 0.2f) h->ptx_valve = PTX_VALVE;
 }
 
+/* A wound through the heart's wall: g is mL/s per mmHg of the right
+ * ventricle's pressure, so 0.02 bleeds about 10 mL a minute into the sac
+ * from a resting heart. */
+static void heart_hole(health *h, float g)
+{
+    h->peri_leak = minf(1.0f, h->peri_leak + g);
+    health_log(h, "Bleeding around the heart");
+}
+
 static void chest_injury(health *h, float s)
 {
     if (s < 0.1f) return;
@@ -550,6 +559,9 @@ static void chest_injury(health *h, float s)
     if (heart > 0.01f) {
         h->organ[ORG_HEART] = maxf(0.0f, h->organ[ORG_HEART] - heart);
         health_log(h, "Heart contusion");
+        /* A blow hard enough to bruise the heart can split its thin
+         * right ventricle. */
+        if (frand(h) < 0.3f * ramp(s, 0.7f, 1.3f)) heart_hole(h, 0.005f + 0.02f * frand(h));
     }
     if (s > 0.8f) p->internal += 30.0f * (s - 0.8f) / 0.2f * frand(h);
 }
@@ -728,6 +740,9 @@ void health_cut(health *h, int part, float severity, int arterial, float contami
     h->hurt_flash = minf(1.0f, h->hurt_flash + 0.3f + severity);
     if (arterial) health_log(h, "Artery cut on the %s: %.0f mL/min", PART_NAMES_LC[part], (double)w->bleed0);
     else health_log(h, "%s cut on the %s", severity > 0.5f ? "Deep" : "Shallow", PART_NAMES_LC[part]);
+    /* A deep wound over the heart can reach it: the right ventricle lies
+     * just behind the breastbone. */
+    if (part == BP_CHEST && frand(h) < 0.25f * ramp(severity, 0.5f, 1.0f)) heart_hole(h, 0.01f + 0.03f * frand(h));
 }
 
 void health_break_bone(health *h, int part, int open)
@@ -1151,8 +1166,34 @@ static int treat_device(health *h, int what, char *msg, size_t msg_size)
  * than the needle is long, and the cannula never reaches the air (Ahmad
  * et al. 2025, CREDITS.md); a bigger body's more often. Where there was
  * no air, the needle lets some in. */
-static int treat_decompress(health *h, char *msg, size_t msg_size)
+/* Pericardiocentesis: the needle in under the breastbone, aimed at the
+ * left shoulder, drawing on a syringe until blood comes. Blind, it finds
+ * the sac most times when there is blood to find; the steep wall means a
+ * syringe or two is enough to let the heart fill again. With nothing
+ * there it can nick the heart itself. */
+static int treat_pericardium(health *h, char *msg, size_t msg_size)
 {
+    medbag_take(&h->bag, MB_NEEDLE);
+    body_part *a = &h->part[BP_ABDOMEN];
+    a->pain_spike = maxf(a->pain_spike, 5.0f);
+    if (h->peri_ml < 30.0f) {
+        snprintf(msg, msg_size, "No blood came: there is little around the heart");
+        if (frand(h) < 0.2f) heart_hole(h, 0.003f);
+        return 1;
+    }
+    if (frand(h) < 0.2f) {
+        snprintf(msg, msg_size, "No blood: the needle missed the sac");
+        return 1;
+    }
+    const float drawn = minf(h->peri_ml, 80.0f + 70.0f * frand(h));
+    h->peri_ml -= drawn;
+    snprintf(msg, msg_size, "Drew %.0f mL of blood from around the heart", (double)drawn);
+    return 1;
+}
+
+static int treat_decompress(health *h, int part, char *msg, size_t msg_size)
+{
+    if (part == BP_ABDOMEN) return treat_pericardium(h, msg, msg_size);
     if (h->ptx_valve == PTX_VENTED) {
         snprintf(msg, msg_size, "A needle is already in: the air has a way out");
         return 0;
@@ -1534,7 +1575,7 @@ int health_treat(health *h, inventory *inv, int part, int what, int water_nearby
         return 1;
     }
     case TREAT_VEST: return treat_vest(h, msg, msg_size);
-    case TREAT_DECOMPRESS: return treat_decompress(h, msg, msg_size);
+    case TREAT_DECOMPRESS: return treat_decompress(h, part, msg, msg_size);
     case TREAT_CPR: return treat_cpr(h, msg, msg_size);
     case TREAT_CPR_RUN: return treat_cpr_run(h, msg, msg_size);
     case TREAT_CPR_DEEPER:
@@ -3258,8 +3299,8 @@ static void step_drugs(health *h, float fdt, float gh, int awake, int lying)
 }
 
 /* Tension pneumothorax: each breath draws air through the flap into the
- * chest and none goes back. The lung goes down first, to half of
- * what the lungs do lost; after that the trapped air builds pressure
+ * chest and none goes back. The lung goes down first, until half of
+ * what the lungs do is lost; after that the trapped air builds pressure
  * around the heart, about 1 mmHg per minute of breathing at 15 a
  * minute, faster the harder the body breathes, so the shock and the
  * arrest it ends in come over a quarter of an hour. A needle's vent
@@ -3273,6 +3314,20 @@ static void step_tension(health *h, float fdt)
     const float breaths = h->rr / 15.0f * fdt / 60.0f; /* resting minutes' worth of breathing */
     if (h->pneumothorax < PTX_FULL) h->pneumothorax = minf(PTX_FULL, h->pneumothorax + 0.06f * breaths);
     else h->ptx_tension = minf(PTX_MAX_MMHG, h->ptx_tension + 1.0f * breaths);
+}
+
+/* Tamponade: a hole in the heart's wall bleeds into the pericardial sac
+ * (circulation.c moves the blood), and the sac's stiff wall turns a few
+ * hundred mL into pressure the heart can't fill against. A small hole
+ * clots over a quarter of an hour or so, faster while the sac's
+ * pressure holds it shut; the sac takes the blood back over days. */
+static void step_tamponade(health *h, float fdt)
+{
+    if (h->peri_leak > 0.0f) {
+        h->peri_leak *= expf(-fdt * (1.0f + h->cv.p_peri / 10.0f) / 1800.0f);
+        if (h->peri_leak < 1e-5f) h->peri_leak = 0.0f;
+    }
+    if (h->peri_ml > 0.0f) h->peri_ml *= expf(-fdt / 172800.0f);
 }
 
 /* Breathing and the blood gases: the rate the brainstem asks for, what
@@ -3844,6 +3899,8 @@ void health_step(health *h, const health_env *e, double dt)
     const float strain = health_awake(h) ? e->bearing_down : 0.0f;
     ci.p_thorax = -4.0f - 4.0f * insp + 40.0f * strain + 12.0f * h->pneumothorax * h->pneumothorax + h->ptx_tension;
     ci.p_abdomen = 40.0f * strain;
+    ci.peri_ml = h->peri_ml;
+    ci.peri_leak = h->peri_leak;
     if (health_cpr_pumping(h)) {
         ci.cpr_p = CPR_MMHG_PER_CM * health_cpr_depth_cm(h->cpr.depth);
         ci.cpr_rate = CPR_RATE;
@@ -3896,6 +3953,8 @@ void health_step(health *h, const health_env *e, double dt)
             if (te > tc) {
                 circ_step(&h->cv, &ci, tc, te - tc);
                 lost += h->cv.lost;
+                h->peri_ml += h->cv.peri_in;
+                ci.peri_ml = h->peri_ml;
                 q_ao += (double)h->cv.q_ao * (te - tc);
                 q_brain += (double)h->cv.q_bed[CB_BRAIN] * (te - tc);
                 q_cor += (double)h->cv.q_cor * (te - tc);
@@ -4017,6 +4076,7 @@ void health_step(health *h, const health_env *e, double dt)
 
     step_breathing(h, e, arrest, awake, vo2_frac, hb, dt);
     step_tension(h, (float)dt);
+    step_tamponade(h, (float)dt);
 
     step_brain(h, cao2_rel, dehyd, dt);
 
@@ -4225,6 +4285,7 @@ const health_debug_kind HEALTH_DEBUG_KINDS[HEALTH_DEBUG_COUNT] = {
     {"shock-ac", "Electric shock (230 V, 1 s)", HDBG_SYSTEMIC, BP_LARM, -1},
     {"lightning", "Lightning strike", HDBG_SYSTEMIC, BP_LARM, -1},
     {"tension-ptx", "Tension pneumothorax", HDBG_SYSTEMIC, BP_CHEST, ORG_LUNGS},
+    {"tamponade", "Stab into the heart (tamponade)", HDBG_SYSTEMIC, BP_CHEST, -1}, /* Heart's page is full */
 };
 
 int health_debug_find(const char *name)
@@ -4351,6 +4412,10 @@ void health_injure(health *h, int kind, int part)
         h->pneumothorax = maxf(h->pneumothorax, 0.4f);
         h->ptx_valve = PTX_VALVE;
         health_log(h, "Debug: tension pneumothorax");
+        break;
+    case 47: /* tamponade: a hole in the right ventricle, about 25 mL a minute */
+        h->peri_leak = maxf(h->peri_leak, 0.05f);
+        health_log(h, "Debug: stab into the heart");
         break;
     default: break;
     }
@@ -4559,7 +4624,10 @@ static void status_tissue(const health *h, int part, status_text *s)
      * the heart can't take their blood, and late the windpipe is pushed
      * aside. */
     if (part == BP_CHEST && h->ptx_tension > 15.0f) status_add(s, 3, "windpipe shifted");
-    if (part == BP_CHEST && h->ptx_tension > 6.0f) status_add(s, 2, "neck veins full");
+    if (part == BP_CHEST && (h->ptx_tension > 6.0f || h->cv.p_peri > 5.0f)) status_add(s, 2, "neck veins full");
+    /* Blood around the heart muffles its sounds (Beck's triad, with the
+     * full neck veins and the falling pressure). */
+    if (part == BP_CHEST && h->peri_ml > 100.0f) status_add(s, 2, "heart sounds muffled");
     if (p->crush > 0.05f) status_add(s, p->crush > 0.5f ? 3 : 2, "crushed muscle %.0f%%", (double)(p->crush * 100.0f));
     else if (p->integrity < 0.95f)
         status_add(s, p->integrity < 0.3f ? 2 : 1, "%s", p->integrity < 0.5f ? "badly bruised" : "bruised");
@@ -4751,6 +4819,8 @@ static const wire_field HEALTH_FIELDS[] = {
     H(pneumothorax),
     H(ptx_tension),
     WIRE_I32R(health, ptx_valve, PTX_NONE, PTX_VENTED),
+    H(peri_ml),
+    H(peri_leak),
     H(apnea_time),
     H(gasp_timer),
     H(power),

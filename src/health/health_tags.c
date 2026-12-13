@@ -9,7 +9,7 @@
 #include "health.h"
 #include "tagged.h"
 
-_Static_assert(sizeof(health) == 30800, "a field changed in health: update HEALTH_F (health_tags.c)");
+_Static_assert(sizeof(health) == 30816, "a field changed in health: update HEALTH_F (health_tags.c)");
 _Static_assert(sizeof(body_part) == 80, "a field changed in body_part: update PART_F");
 _Static_assert(sizeof(wound) == 40, "a field changed in wound: update WOUND_F");
 _Static_assert(sizeof(defib_state) == 48, "a field changed in defib_state: update DEFIB_F");
@@ -17,7 +17,7 @@ _Static_assert(sizeof(vest_state) == 20, "a field changed in vest_state: update 
 _Static_assert(sizeof(cpr_state) == 32, "a field changed in cpr_state: update CPR_F");
 _Static_assert(sizeof(medbag) == 4 * MB_COUNT, "a field changed in medbag: update BAG_F");
 _Static_assert(sizeof(health_baseline) == 68, "a field changed in health_baseline: update BASE_F");
-_Static_assert(sizeof(circ) == 1968, "a field changed in circ (circulation.h): update CIRC_F");
+_Static_assert(sizeof(circ) == 1976, "a field changed in circ (circulation.h): update CIRC_F");
 _Static_assert(sizeof(conduction) == 176, "a field changed in conduction (conduction.h): update COND_F");
 _Static_assert(sizeof(autonomic) == 2976, "a field changed in autonomic (autonomic.h): update ANS_F");
 
@@ -138,6 +138,8 @@ static const tag_field CIRC_F[] = {
     TAG_I32R(circ, pv_n, 0, CIRC_PV_N),
     TAG_F32(circ, wave_ao),
     TAG_F32(circ, wave_finger),
+    TAG_F32(circ, p_peri),
+    TAG_F32(circ, peri_in),
     TAG_F64(circ, c),
     TAG_F64(circ, v0),
     TAG_F64(circ, vmax),
@@ -292,6 +294,8 @@ static const tag_field HEALTH_F[] = {
     TAG_F32(health, pneumothorax),
     TAG_F32R(health, ptx_tension, 0.0, 40.0),
     TAG_I32R(health, ptx_valve, PTX_NONE, PTX_VENTED),
+    TAG_F32R(health, peri_ml, 0.0, 1000.0),
+    TAG_F32R(health, peri_leak, 0.0, 1.0),
     TAG_F32(health, apnea_time),
     TAG_F32(health, gasp_timer),
     TAG_F32(health, power),

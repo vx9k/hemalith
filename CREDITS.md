@@ -315,6 +315,19 @@ Tension pneumothorax:
   with a longer needle: the miss chance of a decompression, higher for a
   bigger body. `src/health/health.c`, `tests/test_tension.c`.
 
+Cardiac tamponade:
+
+- David H. Spodick, "Acute cardiac tamponade", *New England Journal of
+  Medicine* 349(7):684–690, 2003. <https://doi.org/10.1056/NEJMra022643>.
+  Read through its abstract and secondary summaries. The pericardium's
+  pressure-volume curve is flat over a small reserve and then steep, so
+  a few hundred mL that gathers quickly stops the heart filling, and
+  draining a little of it brings the pressure back. The signs are the
+  ones the game shows: full neck veins, muffled heart sounds, falling
+  pressure with a narrow pulse. Why `PERI_V` and `PERI_K` set a stiff
+  sac, and why a syringe or two relieves it. `src/health/circulation.c`,
+  `src/health/health.c`, `tests/test_tamponade.c`.
+
 ### Body: the skeleton
 
 - Paolo de Leva, "Adjustments to Zatsiorsky-Seluyanov's segment inertia

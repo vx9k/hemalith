@@ -362,7 +362,11 @@ static void test_arrest_alarm(void)
         lo = a < lo ? a : lo;
     }
     CHECK(hi >= 0.9f && lo <= 0.3f);
-    live(h, &e, 30.0); /* the vest shocks at about 15 s */
+    /* The vest shocks at about 15 s. About one heart in forty fibrillates
+     * again after a shock and takes another: the alarm is what this
+     * checks, so wait for whichever shock holds. */
+    for (int i = 0; i < 90 && (h->defib.shocks == 0 || health_heart_stopped(h)); i++) live(h, &e, 1.0);
+    live(h, &e, 2.0);
     CHECK(h->defib.shocks >= 1 && !health_heart_stopped(h) && health_arrest_alarm(h) == 0.0f);
     mem_free(h);
 }

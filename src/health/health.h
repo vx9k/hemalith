@@ -386,6 +386,8 @@ typedef struct health {
     float pneumothorax;               /* 0..1 lung collapsed */
     float ptx_tension; /* mmHg trapped air holds the chest above its normal pressure */
     int ptx_valve; /* ptx_valve_kind: how air gets in and out of the chest */
+    float peri_ml; /* mL of blood in the pericardial sac (tamponade) */
+    float peri_leak; /* mL/s/mmHg a wound in the heart's wall lets into the sac */
     float apnea_time, gasp_timer;
 
     /* Metabolism and temperature. */
@@ -735,7 +737,7 @@ typedef struct {
 } health_debug_kind;
 
 extern const health_debug_kind HEALTH_DEBUG_KINDS[];
-#define HEALTH_DEBUG_COUNT 47
+#define HEALTH_DEBUG_COUNT 48
 
 /* The debug menu's targets: the seven body parts, then the six organs,
  * then the whole body. Each entry is listed under every target it fits:
