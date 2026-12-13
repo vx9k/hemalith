@@ -51,6 +51,7 @@
 #include "conduction.h"
 #include "inventory.h"
 #include "medbag.h"
+#include "pacer.h"
 #include "shock.h"
 #include <stddef.h>
 #include <stdint.h>
@@ -121,8 +122,8 @@ typedef enum {
 } death_cause;
 
 /* The vest's knob, as the mockup's dial reads clockwise: OFF, MON, AED,
- * then the manual energies 50-360 J. */
-#define DEFIB_POSITIONS 10
+ * the manual energies 50-360 J, then PACE. */
+#define DEFIB_POSITIONS 11
 
 typedef enum {
     TREAT_BANDAGE,
@@ -151,7 +152,15 @@ typedef enum {
     TREAT_CPR_SHALLOWER,  /* and one step shallower */
     TREAT_DEFIB_SET       /* + a knob position (0..DEFIB_POSITIONS-1): turn the knob straight there */
 } treatment;
-#define TREAT_COUNT ((int)TREAT_DEFIB_SET + DEFIB_POSITIONS)
+/* The pacer's controls come after the knob's positions, so the numbers
+ * before them keep their meaning in saves (vest_state.queued). */
+enum {
+    TREAT_PACE_MORE = (int)TREAT_DEFIB_SET + DEFIB_POSITIONS, /* the pacer's current one step up */
+    TREAT_PACE_LESS,                                           /* and down */
+    TREAT_PACE_FASTER,                                         /* its rate one step up */
+    TREAT_PACE_SLOWER                                          /* and down */
+};
+#define TREAT_COUNT ((int)TREAT_PACE_SLOWER + 1)
 
 typedef struct {
     uint8_t part, kind, bandage, arterial;
@@ -200,9 +209,10 @@ typedef struct {
 
 /* The vest's defibrillator with its pads on the chest. Its knob picks
  * what it does: only watch the rhythm, run as an AED (analyse, charge and
- * shock by itself on an energy ladder), or manual, where the player reads
+ * shock by itself on an energy ladder), manual, where the player reads
  * the trace, sets the energy, charges and shocks, optionally synchronised
- * to the R wave. */
+ * to the R wave, or pace, where the pads pace a slow heart on demand at
+ * the current and rate the player sets (pacer.h). */
 typedef enum {
     DEFIB_OFF,     /* pads off */
     DEFIB_MONITOR, /* watching the rhythm */
@@ -214,7 +224,7 @@ typedef enum {
 } defib_phase;
 
 /* The AED is first: the pads go on with the knob there. */
-typedef enum { DEFIB_KNOB_AED, DEFIB_KNOB_MONITOR, DEFIB_KNOB_MANUAL, DEFIB_KNOB_OFF } defib_knob;
+typedef enum { DEFIB_KNOB_AED, DEFIB_KNOB_MONITOR, DEFIB_KNOB_MANUAL, DEFIB_KNOB_OFF, DEFIB_KNOB_PACE } defib_knob;
 
 typedef struct {
     int phase;         /* defib_phase; DEFIB_OFF while the pads are off */
@@ -227,6 +237,8 @@ typedef struct {
     int knob;          /* defib_knob */
     int sync;          /* manual shocks wait for the R wave */
     float dial;        /* J the manual setting charges to, one of the dial's steps */
+    float pace_ma;     /* mA of the pacer's pulses: 0 sends none */
+    float pace_rate;   /* ppm it paces at when the heart is slower */
 } defib_state;
 
 /* The defibrillator vest: pads, monitor and AED in one, put on in a few
@@ -434,6 +446,7 @@ typedef struct health {
 
     int dead, cause;
     float hurt_flash; /* 0..1, for the screen */
+    float pace_twitch; /* 0..1, the chest jerking under a pacing pulse, for the camera */
     float wake_flash; /* 0..1, white: coming round after a shock */
     double t; /* s since spawn */
     uint32_t rng;
@@ -772,7 +785,7 @@ int health_vest(health *h, int on);
 /* A treatment key with the health panel closed does something now:
  * putting the vest or the compression device on or off (G, U) whenever
  * their controls answer and the body is awake, and the resuscitation
- * controls (health_arrest_control: [ ] K Y J, Z - =) only while the
+ * controls (health_arrest_control: [ ] K Y J ; ' , ., Z - =) only while the
  * heart has stopped and their device is on, awake or out cold. */
 int health_quick_key(const health *h, int what);
 /* A new body after death, varied by seed; what the medical bag has
@@ -820,10 +833,16 @@ float health_arrest_alarm(const health *h);
  * watch. Giving up is separate. */
 int health_can_operate(const health *h);
 /* `what` is one of the resuscitation controls: the vest's knob, charge,
- * sync, disarm and shock, and the compressor's run key and depth. While
+ * sync, disarm and shock, the pacer's current and rate, and the
+ * compressor's run key and depth. While
  * the heart is stopped these, and putting the two devices on while
  * awake, are all that health_treat accepts. */
 int health_arrest_control(int what);
+/* mA a pacing pulse needs to capture this heart now (pacer_threshold),
+ * and whether the pacer is sending pulses: the vest on, the knob on PACE
+ * and the current above 0. A heart in VF or asystole is never captured. */
+float health_pace_threshold(const health *h);
+int health_pacing(const health *h);
 /* Seconds an action taken out cold waits before it happens: 0 awake,
  * about 0.4 s as consciousness goes, up to 2.5 s as the brain starves or
  * dies. */

@@ -46,8 +46,6 @@ never miserable.
   use counts are recorded so a later batch can make them cost.
 - **An implanted defibrillator** (needs surgery, a later medical tier).
   The design leaves room: an always-on device with fixed settings.
-- **Pacing.** It treats slow rhythms and heart blocks, which arrive in
-  stage 4. The mode list leaves a slot for it.
 - **Rescuers who aren't players** (villagers, companions).
 
 ## Anti-goals
@@ -368,7 +366,15 @@ from spawn for now.
 - **Synchronised:** the shock waits for the R wave, for VT with a
   pulse and AF. An unsynchronised shock on a beating heart can start
   VF (as today).
-- **Pacing:** a reserved slot, for stage 4.
+- **Pacing** (#189): the knob's last position, PACE. The pads pace on
+  demand at a rate the player sets (30–180 a minute), holding back while
+  the heart beats faster on its own or fibrillates, at a current the
+  player raises (0–140 mA) until each spike brings a wide beat and a
+  pulse. The threshold is the body's own: about 60 mA for the mean body,
+  more for a bigger chest and for an ischaemic, hyperkalaemic, acidotic,
+  stunned or scarred heart. Every pulse jerks the chest, captured or
+  not, and hurts: about 6 of 10 at a healthy heart's threshold. Nothing
+  captures in VF or asystole (`pacer.c`, `CREDITS.md`).
 
 ### What makes a shock work
 

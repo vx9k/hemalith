@@ -150,6 +150,7 @@ texture and sound is generated at start-up, and all memory comes from
 | H | Health panel |
 | G / J | Put the defibrillator vest on or take it off / shock now (with the panel closed only once the heart has stopped) |
 | [ ] / K / Y | The vest's knob / charge / sync (in the panel, or with it closed once the heart has stopped) |
+| ; ' / , . | The pacer's current down, up / rate down, up (knob on PACE; in the panel, or with it closed once the heart has stopped) |
 | U / Z / - = | Strap the compression device on or take it off / start or stop compressions / depth (Z and - = with the panel closed only once the heart has stopped) |
 | E / R | Eat an apple / drink (standing in or facing water, or holding a water bucket) |
 | B (hold) | Bear down against a closed throat (the Valsalva manoeuvre): chest pressure rises, the blood pressure dips and, on letting go, overshoots; the vagal surge that follows can stop an SVT. Fifteen seconds is the usual try |
@@ -178,13 +179,15 @@ O naloxone spray, L a drink of spirits, and G to put the defibrillator
 vest on or take it off. Worn, the vest's monitor-defibrillator fills the
 panel's right-hand column: its screen shows the pads' ECG, pressure,
 oximetry and capnography. [ and ] turn its knob through off, monitor,
-AED and the manual energies (50, 70, 100, 150, 200, 300, 360 J), or click
-a label on the dial. On an energy, K charges, J shocks, Y synchronises
-the shock to the R wave and Disarm dumps the charge. U straps the
+AED, the manual energies (50, 70, 100, 150, 200, 300, 360 J) and PACE,
+or click a label on the dial. On an energy, K charges, J shocks, Y
+synchronises the shock to the R wave and Disarm dumps the charge. On
+PACE, ; and ' set the pacer's current (0 to 140 mA) and , and . its rate
+(30 to 180 a minute). U straps the
 compression device on (or off) and Z starts or stops it; - and = set its
 depth, shown on its strip at the foot of the right-hand column. G and U
 also work with the panel closed. While the heart is stopped, awake or
-out cold, the devices' controls ([ ] K Y J, Z - =) work with the panel
+out cold, the devices' controls ([ ] K Y J ; ' , ., Z - =) work with the panel
 closed too, and they are all that answer: no other treatment, no
 inventory, no hotbar. Out cold they answer only slower the longer the
 brain goes without oxygen. Out cold with a beating heart (a faint, a
@@ -353,7 +356,12 @@ thirst, hunger) run on the survival clock.
   ventricular fibrillation by itself (150 J, then 200 J). Turned to
   manual, you read the trace, choose the energy, charge and shock;
   synchronised, the shock lands on the R wave, which cardioverts atrial
-  fibrillation or VT without starting VF. A shock works less often on
+  fibrillation or VT without starting VF. On PACE the pads pace a slow
+  heart on demand: each pulse shows as a spike on the trace, and once the
+  current passes the heart's threshold (about 40 to 80 mA, more for a big
+  chest or a sick heart) each spike brings a wide beat and a pulse. Every
+  pulse also jerks the chest and hurts, more the higher the current.
+  Pacing does nothing for VF or asystole. A shock works less often on
   fine (old) fibrillation, after a long pause in compressions, with
   potassium or acidity out of range or a cold heart, and burns the skin
   more the more energy it carries.

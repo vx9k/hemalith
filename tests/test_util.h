@@ -158,5 +158,6 @@ void test_circulation_all(void);
 void test_conduction_all(void);
 void test_autonomic_all(void);
 void test_shock_all(void);
+void test_pacer_all(void);
 
 #endif

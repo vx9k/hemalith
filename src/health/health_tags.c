@@ -9,16 +9,16 @@
 #include "health.h"
 #include "tagged.h"
 
-_Static_assert(sizeof(health) == 30752, "a field changed in health: update HEALTH_F (health_tags.c)");
+_Static_assert(sizeof(health) == 30784, "a field changed in health: update HEALTH_F (health_tags.c)");
 _Static_assert(sizeof(body_part) == 80, "a field changed in body_part: update PART_F");
 _Static_assert(sizeof(wound) == 40, "a field changed in wound: update WOUND_F");
-_Static_assert(sizeof(defib_state) == 40, "a field changed in defib_state: update DEFIB_F");
+_Static_assert(sizeof(defib_state) == 48, "a field changed in defib_state: update DEFIB_F");
 _Static_assert(sizeof(vest_state) == 20, "a field changed in vest_state: update VEST_F");
 _Static_assert(sizeof(cpr_state) == 32, "a field changed in cpr_state: update CPR_F");
 _Static_assert(sizeof(medbag) == 4 * MB_COUNT, "a field changed in medbag: update BAG_F");
 _Static_assert(sizeof(health_baseline) == 68, "a field changed in health_baseline: update BASE_F");
 _Static_assert(sizeof(circ) == 1968, "a field changed in circ (circulation.h): update CIRC_F");
-_Static_assert(sizeof(conduction) == 152, "a field changed in conduction (conduction.h): update COND_F");
+_Static_assert(sizeof(conduction) == 176, "a field changed in conduction (conduction.h): update COND_F");
 _Static_assert(sizeof(autonomic) == 2976, "a field changed in autonomic (autonomic.h): update ANS_F");
 
 static const tag_field PART_F[] = {
@@ -74,9 +74,11 @@ static const tag_field DEFIB_F[] = {
     TAG_F32(defib_state, timer),
     TAG_F32(defib_state, joules),
     TAG_F32(defib_state, since_shock),
-    TAG_I32R(defib_state, knob, DEFIB_KNOB_AED, DEFIB_KNOB_OFF),
+    TAG_I32R(defib_state, knob, DEFIB_KNOB_AED, DEFIB_KNOB_PACE),
     TAG_I32R(defib_state, sync, 0, 1),
     TAG_F32(defib_state, dial),
+    TAG_F32R(defib_state, pace_ma, 0.0, (double)PACER_MA_MAX),
+    TAG_F32R(defib_state, pace_rate, 0.0, (double)PACER_RATE_MAX),
 };
 static const tag_table DEFIB = TAG_TABLE(DEFIB_F);
 
@@ -193,6 +195,10 @@ static const tag_field COND_F[] = {
     TAG_F32R(conduction, cl_mem, 0.15, 2),
     TAG_I32R(conduction, prev_ectopic, 0, 1),
     TAG_I32R(conduction, prev_pre, 0, 1),
+    TAG_F64(conduction, pace_ref),
+    TAG_F64(conduction, last_pace),
+    TAG_I32R(conduction, paced, 0, 1),
+    TAG_I32R(conduction, prev_paced, 0, 1),
 };
 static const tag_table COND = TAG_TABLE(COND_F);
 
@@ -344,6 +350,7 @@ static const tag_field HEALTH_F[] = {
     TAG_I32R(health, dead, 0, 1),
     TAG_I32R(health, cause, DEATH_NONE, DEATH_OVERDOSE),
     TAG_F32(health, hurt_flash),
+    TAG_F32(health, pace_twitch),
     TAG_F32(health, wake_flash),
     TAG_F64(health, t),
     /* xorshift streams stay at zero forever, so zero is never valid. */
@@ -376,6 +383,8 @@ void health_loaded(health *h)
      * in a worn one. */
     if (!h->vest.worn && h->defib.phase != DEFIB_OFF) health_vest(h, 0);
     if (h->vest.worn && h->defib.phase == DEFIB_OFF) health_vest_wear(h);
+    /* A vest saved before the pacer: it starts at its usual rate. */
+    if (h->vest.worn && h->defib.pace_rate < PACER_RATE_MIN) h->defib.pace_rate = PACER_RATE_START;
     /* A device that isn't on doesn't run. */
     if (!h->cpr.worn) h->cpr.running = 0;
     /* The event log is printed on the HUD: every line ends inside its

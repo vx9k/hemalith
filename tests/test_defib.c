@@ -1007,6 +1007,8 @@ static void test_device_controls(void)
     CHECK(health_treat(h, &inv, BP_CHEST, TREAT_DEFIB_SET + 2, 0, msg, sizeof msg) == 1 &&
           h->defib.knob == DEFIB_KNOB_AED && h->defib.phase == DEFIB_ANALYSE);
     CHECK(health_treat(h, &inv, BP_CHEST, TREAT_DEFIB_SET + 9, 0, msg, sizeof msg) == 1);
+    CHECK(health_treat(h, &inv, BP_CHEST, TREAT_DEFIB_UP, 0, msg, sizeof msg) == 1 && h->defib.knob == DEFIB_KNOB_PACE);
+    CHECK(strstr(msg, "Pacer, 0 mA at 70 a minute") != NULL);
     CHECK(health_treat(h, &inv, BP_CHEST, TREAT_DEFIB_UP, 0, msg, sizeof msg) == 0); /* the other stop */
 
     /* The panel draws the device at every knob position and in every

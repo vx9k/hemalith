@@ -266,6 +266,10 @@ static void key_cb(SDL_Window *win, int key, int sc, int action, int mods)
         else if (key == SDL_SCANCODE_LEFTBRACKET) g_in.treat = TREAT_DEFIB_DOWN;
         else if (key == SDL_SCANCODE_K) g_in.treat = TREAT_DEFIB_CHARGE;
         else if (key == SDL_SCANCODE_Y) g_in.treat = TREAT_DEFIB_SYNC;
+        else if (key == SDL_SCANCODE_APOSTROPHE) g_in.treat = TREAT_PACE_MORE;
+        else if (key == SDL_SCANCODE_SEMICOLON) g_in.treat = TREAT_PACE_LESS;
+        else if (key == SDL_SCANCODE_PERIOD) g_in.treat = TREAT_PACE_FASTER;
+        else if (key == SDL_SCANCODE_COMMA) g_in.treat = TREAT_PACE_SLOWER;
         else if (key == SDL_SCANCODE_G) g_in.treat = TREAT_VEST;
         else if (key == SDL_SCANCODE_U) g_in.treat = TREAT_CPR;
         else if (key == SDL_SCANCODE_Z) g_in.treat = TREAT_CPR_RUN;
@@ -290,6 +294,10 @@ static void key_cb(SDL_Window *win, int key, int sc, int action, int mods)
         g_in.vest_key = TREAT_DEFIB_CHARGE;
     } else if (key == SDL_SCANCODE_Y) {
         g_in.vest_key = TREAT_DEFIB_SYNC;
+    } else if (key == SDL_SCANCODE_APOSTROPHE || key == SDL_SCANCODE_SEMICOLON) {
+        g_in.vest_key = key == SDL_SCANCODE_APOSTROPHE ? TREAT_PACE_MORE : TREAT_PACE_LESS;
+    } else if (key == SDL_SCANCODE_PERIOD || key == SDL_SCANCODE_COMMA) {
+        g_in.vest_key = key == SDL_SCANCODE_PERIOD ? TREAT_PACE_FASTER : TREAT_PACE_SLOWER;
     } else if (key == SDL_SCANCODE_MINUS || key == SDL_SCANCODE_EQUALS) {
         g_in.vest_key = key == SDL_SCANCODE_EQUALS ? TREAT_CPR_DEEPER : TREAT_CPR_SHALLOWER;
     } else if (key == SDL_SCANCODE_T && (g_in.mp_active || g_in.playing)) {
@@ -1214,6 +1222,14 @@ static void restart_blood(game *g)
 static void self_pose(const game *g, avatar_pose *out);
 static void self_eyes(const game *g, const avatar_pose *p, float out[3]);
 
+/* A pacing pulse jerks the chest wall, and the head nods with it. */
+static void pace_nod(game *g)
+{
+    if (!g->st.view_bob || g->hl.pace_twitch <= 0.0f) return;
+    g->pose.pitch_add -= 0.02f * g->hl.pace_twitch;
+    g->pose.dy -= 0.015f * g->hl.pace_twitch;
+}
+
 /* This frame's blood from the player's wounds, the arteries surging with
  * the pressure wave in the aorta. It leaves the body as it is drawn:
  * crouched, walking, or lying on the ground once it is down; seen from
@@ -2006,6 +2022,7 @@ static void frame_simulate(game *g, const player_input *raw, double dt)
         g->phys_ms = anim_approach(g->phys_ms, (float)((clock_s() - t0) * 1000.0), 5.0f, (float)dt);
         g->pose = camera_update(&g->cam, &g->pl, landing, g->hl.hurt_flash, g->st.view_bob, g->st.fov_effects,
                                 g->in_menu ? 0.0f : (float)dt);
+        pace_nod(g);
         return;
     }
     player_input lim = *raw;
@@ -2079,6 +2096,7 @@ static void frame_simulate(game *g, const player_input *raw, double dt)
     g->phys_ms = anim_approach(g->phys_ms, (float)((clock_s() - t0) * 1000.0), 5.0f, (float)dt);
     g->pose = camera_update(&g->cam, &g->pl, landing, g->hl.hurt_flash, g->st.view_bob, g->st.fov_effects,
                             g->in_menu ? 0.0f : (float)dt);
+    pace_nod(g);
 }
 
 /* A client's hands: clicks, treatments and respawning go to the host,

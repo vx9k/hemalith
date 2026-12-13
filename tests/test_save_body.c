@@ -105,6 +105,29 @@ static void test_body_manual_defib_round_trip(void)
     mem_free(back);
 }
 
+/* Pacing mid-flight: the knob on PACE, its current and rate, and the
+ * heart's paced beats come back; a record from before the pacer loads it
+ * at its usual rate. */
+static void test_body_pacer_round_trip(void)
+{
+    health *back = mem_alloc(sizeof *back);
+    health *h = battered(9u, 0, 0, 1.0);
+    health_injure(h, health_debug_find("heart-block"), -1);
+    health_vest_wear(h);
+    health_defib_turn(h, DEFIB_POSITIONS - 1);
+    h->defib.pace_ma = 90.0f;
+    h->defib.pace_rate = 80.0f;
+    health_env e = calm_env();
+    live(h, &e, 5.0);
+    CHECK(h->cond.paced && h->cond.last_pace > 0.0);
+    CHECK(trip(h, back) == 0 && same(h, back, sizeof *h));
+    h->defib.pace_rate = 0.0f;
+    health_loaded(h);
+    CHECK(h->defib.pace_rate == PACER_RATE_START);
+    mem_free(h);
+    mem_free(back);
+}
+
 /* A record whose vest and AED disagree loads agreeing: no AED running
  * without a vest, no worn vest whose AED never runs. */
 static void test_vest_defib_agree(void)
@@ -527,6 +550,7 @@ void test_save_body_all(void)
     TEST_PART(test_old_inventory_skipped);
     TEST_PART(test_vest_defib_agree);
     TEST_PART(test_body_manual_defib_round_trip);
+    TEST_PART(test_body_pacer_round_trip);
     TEST_PART(test_body_steps_on);
     TEST_PART(test_body_dead_stays_dead);
     TEST_PART(test_body_refuses_damage);

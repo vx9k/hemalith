@@ -579,6 +579,16 @@ static void test_device_clicks(void)
     CHECK(panel_click(&u, mem, MAXQ, h, kx, ky + 10, 1) == -1);
     CHECK(panel_click(&u, mem, MAXQ, h, kx, ky + 35, 1) == TREAT_SHOCK);
     CHECK(panel_click(&u, mem, MAXQ, h, kx, ky + 59, 1) == -1);
+    /* On PACE the keys become the pacer's - and + either side of its
+     * current (top row) and rate (second row); the middle is a readout. */
+    health_defib_turn(h, DEFIB_POSITIONS - 1);
+    const float lo = d.x + 128 + 7, hi = d.x + 128 + 80 - 7;
+    CHECK(panel_click(&u, mem, MAXQ, h, lo, ky + 10, 1) == TREAT_PACE_LESS);
+    CHECK(panel_click(&u, mem, MAXQ, h, hi, ky + 10, 1) == TREAT_PACE_MORE);
+    CHECK(panel_click(&u, mem, MAXQ, h, lo, ky + 35, 1) == TREAT_PACE_SLOWER);
+    CHECK(panel_click(&u, mem, MAXQ, h, hi, ky + 35, 1) == TREAT_PACE_FASTER);
+    CHECK(panel_click(&u, mem, MAXQ, h, kx, ky + 10, 1) == -1);
+    CHECK(panel_click(&u, mem, MAXQ, h, kx, ky + 59, 1) == -1); /* no Sync */
     health_defib_turn(h, 7);
 
     /* The knob, 66 px in and 60 px under the keys' top: left half down,
@@ -587,9 +597,9 @@ static void test_device_clicks(void)
     CHECK(panel_click(&u, mem, MAXQ, h, cx - 8, cy, 1) == TREAT_DEFIB_DOWN);
     CHECK(panel_click(&u, mem, MAXQ, h, cx + 8, cy, 1) == TREAT_DEFIB_UP);
 
-    /* Each label, 37 px out, clockwise from OFF at 225 degrees. */
+    /* Each label, 37 px out, clockwise from OFF at 225 degrees to PACE at 135. */
     for (int p = 0; p < DEFIB_POSITIONS; p++) {
-        const float a = (-135.0f + 30.0f * (float)p) * 3.14159265f / 180.0f;
+        const float a = (-135.0f + 270.0f / (float)(DEFIB_POSITIONS - 1) * (float)p) * 3.14159265f / 180.0f;
         const float tw = ui_text_width(health_defib_position_name(p), 1);
         float lx = cx + 37.0f * sinf(a);
         if (sinf(a) < -0.1f) lx -= tw * 0.5f;
@@ -621,7 +631,8 @@ static void test_device_pointer(void)
             const box b = quad_box(&u, q);
             const float mx = (b.x0 + b.x1) * 0.5f - cx, my = (b.y0 + b.y1) * 0.5f - cy;
             if (sqrtf(mx * mx + my * my) > 20.0f * d.scale) continue; /* a label's highlight */
-            const float deg = atan2f(mx, -my) * 180.0f / 3.14159265f, want = -135.0f + 30.0f * (float)p;
+            const float deg = atan2f(mx, -my) * 180.0f / 3.14159265f,
+                        want = -135.0f + 270.0f / (float)(DEFIB_POSITIONS - 1) * (float)p;
             CHECK(fabsf(deg - want) < 3.0f);
             found++;
         }
