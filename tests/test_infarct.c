@@ -1,7 +1,7 @@
 /* Heart attacks by territory (infarct.c, health.c): each artery's share
  * of the muscle, the wavefront of dying cells, the ST pattern on the
  * twelve leads, and what a shut artery does to a body: pain where it
- * spreads, a weaker squeeze, scar, the RCA's slow AV node, the first
+ * spreads, a weaker squeeze, dead wall, the RCA's slow AV node, the first
  * hour's VF and the clot that sometimes clears. */
 #include "mem.h"
 #include "test_util.h"
@@ -54,7 +54,8 @@ static void test_leads(void)
 
 /* An RCA attack in a body: ST up in II within ten minutes (the monitor's
  * lead, and the readout), pain in the chest and upper belly, the heart
- * named on the panel; the dead share becomes scar over hours. */
+ * named on the panel; the wall dies over hours, kept apart from the
+ * arrest's patchy scar and its VF hazard. */
 static void test_rca_body(void)
 {
     health_env e = calm_env();
@@ -68,7 +69,7 @@ static void test_rca_body(void)
     CHECK(health_organ_status(h, ORG_HEART, buf, sizeof buf) == 3 && strstr(buf, "INFARCT: RCA"));
     CHECK(h->mi_dead == 0.0f && h->scar == 0.0f);
     live(h, &e, 50.0 * 60.0);
-    if (!h->mi_open && !h->dead) CHECK(h->mi_dead > 0.3f && fabsf(h->scar - 0.3f * h->mi_dead) < 1e-4f);
+    if (!h->mi_open && !h->dead) CHECK(h->mi_dead > 0.3f && h->scar < 0.05f);
     mem_free(h);
 }
 
@@ -181,6 +182,41 @@ static void test_blow(void)
     CHECK(shut >= 5 && shut <= 40 && light == 0);
 }
 
+/* A wall that has died keeps the left ventricle weak after its artery
+ * opens (a lower ejection fraction), but brings none of an arrest's scar
+ * or its VF hazard. When the dead wall counted as scar, a body with 60%
+ * of its front wall dead fibrillated about once an hour: half lived out
+ * 40 minutes. */
+static void test_dead_wall(void)
+{
+    health_env e = calm_env();
+    health *a = new_body(64), *b = new_body(64);
+    live(a, &e, 30.0);
+    live(b, &e, 30.0);
+    health_heart_attack(b, MI_LAD);
+    b->mi_open = 1;
+    b->mi_dead = 0.6f;
+    for (int i = 0; i < 20 * 60 * 60; i++) {
+        health_step(a, &e, 1.0 / 60.0);
+        health_step(b, &e, 1.0 / 60.0);
+    }
+    const float ef_a = (a->cv.edv - a->cv.esv) / a->cv.edv, ef_b = (b->cv.edv - b->cv.esv) / b->cv.edv;
+    CHECK(b->scar < 0.01f && ef_b < 0.9f * ef_a);
+    int alive = 0;
+    for (uint32_t s = 0; s < 5; s++) {
+        health *h = new_body(9100u + s);
+        health_heart_attack(h, MI_LAD);
+        h->mi_open = 1;
+        h->mi_dead = 0.6f;
+        live(h, &e, 2400.0);
+        alive += !h->dead && !health_heart_stopped(h);
+        mem_free(h);
+    }
+    CHECK(alive == 5);
+    mem_free(a);
+    mem_free(b);
+}
+
 /* Two attacks stay alike to the bit. */
 static void test_replay(void)
 {
@@ -203,5 +239,6 @@ void test_infarct_all(void)
     TEST_PART(test_hazards);
     TEST_PART(test_vf_body);
     TEST_PART(test_blow);
+    TEST_PART(test_dead_wall);
     TEST_PART(test_replay);
 }

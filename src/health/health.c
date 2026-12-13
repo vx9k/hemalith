@@ -547,12 +547,15 @@ static float mi_st(const health *h)
 /* The shut artery's ischaemic, still living muscle: it doesn't squeeze. */
 static int mi_shut(const health *h) { return h->mi_artery != MI_NONE && !h->mi_open; }
 
-/* A shut artery's living muscle stops squeezing; the RCA's also feeds
- * most of the right ventricle. */
+/* An infarct's dead wall never squeezes again; while the artery is shut
+ * its living muscle doesn't either. The RCA also feeds most of the right
+ * ventricle. */
 static void mi_squeeze(const health *h, circ_input *ci)
 {
+    const float share = infarct_share(h->mi_artery);
+    ci->emax_l *= 1.0f - share * h->mi_dead;
     if (!mi_shut(h)) return;
-    ci->emax_l *= 1.0f - 0.8f * infarct_share(h->mi_artery) * (1.0f - h->mi_dead);
+    ci->emax_l *= 1.0f - 0.8f * share * (1.0f - h->mi_dead) / maxf(1.0f - share * h->mi_dead, 0.1f);
     if (h->mi_artery == MI_RCA) ci->emax_r *= 0.7f;
 }
 
@@ -3381,7 +3384,9 @@ static void step_tension(health *h, float fdt)
  * pressure holds it shut; the sac takes the blood back over days. */
 /* A coronary artery shut by a clot (infarct.c): the muscle it feeds
  * stops squeezing at once and starts dying after twenty minutes, from
- * the inside out, until the artery opens again; what has died is scar.
+ * the inside out, until the artery opens again; what has died never
+ * squeezes again. It is kept apart from `scar`, whose VF hazard is sized
+ * for the patchy scar an arrest leaves, not a healed wall.
  * Without a hospital nothing opens it but the body's own clot-dissolving
  * system: about one artery in eight is open again at four hours and a
  * third by a day (DeWood et al. 1980, CREDITS.md). The opened territory
@@ -3401,7 +3406,6 @@ static void step_infarct(health *h, float fdt)
             health_log(h, "The blocked artery has opened again");
         }
     }
-    h->scar = maxf(h->scar, share * h->mi_dead);
 }
 
 void health_heart_attack(health *h, int artery)
