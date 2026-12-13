@@ -386,6 +386,20 @@ Myocardial infarction:
   half of broken legs within a week, is tuned to it. Bed rest's and
   dehydration's shares, the clot's growth, how often it throws pieces
   and how big they are are tuned. `src/health/vte.c`, `tests/test_vte.c`.
+- The rate at which an untreated aortic dissection bursts comes from
+  Albert E. Hirst, Varner J. Johns and S. Wesley Kime, "Dissecting
+  aneurysm of the aorta: a review of 505 cases", *Medicine* 37(3):217–279,
+  1958. <https://doi.org/10.1097/00005792-195809000-00003>. Of their
+  untreated cases, 21% died within a day and 37% within two. The game
+  uses about 1% an hour for type A, scaled by the blood pressure. The
+  share of type A tears (62%) comes from Peter G. Hagan, Christoph A.
+  Nienaber, Eric M. Isselbacher and the IRAD investigators, "The
+  International Registry of Acute Aortic Dissection (IRAD): new insights
+  into an old disease", *JAMA* 283(7):897–903, 2000.
+  <https://pubmed.ncbi.nlm.nih.gov/10685714/>. The tear rate in a
+  crisis, how far the flap lowers an arm's pressure and where a burst
+  goes are tuned. `src/health/aorta.c`, `src/health/health.c`,
+  `tests/test_aorta.c`.
 
 ### Body: the skeleton
 

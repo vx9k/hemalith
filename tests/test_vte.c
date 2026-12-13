@@ -215,6 +215,49 @@ static void test_replay(void)
     mem_free(g);
 }
 
+/* A clot starts when its hazard, summed over game hours, passes the
+ * body's threshold: a broken leg's sum grows, a walking body's doesn't,
+ * the body's random stream is untouched until the clot starts, and a
+ * body saved before thresholds existed draws one. */
+static void test_onset(void)
+{
+    health_env e = calm_env();
+    health *a = new_body(88), *b = new_body(88);
+    CHECK(a->vte_due > 0.0f && a->vte_due < 20.0f && a->vte_due == b->vte_due);
+    health *other = new_body(89);
+    CHECK(other->vte_due != a->vte_due);
+    mem_free(other);
+    const double game_h = 3600.0 / HEALTH_CLOCK;
+    a->part[BP_RLEG].fracture = FX_CLOSED;
+    b->part[BP_RLEG].fracture = FX_CLOSED;
+    b->vte_due = 1e-3f;
+    /* Long idle legs only add to the sum: no draws until a clot starts. */
+    health *idle = new_body(95), *twin = new_body(95);
+    idle->still_h = 100.0f;
+    live(idle, &e, 600.0);
+    live(twin, &e, 600.0);
+    CHECK(idle->vte_risk > 0.0f && twin->vte_risk == 0.0f && idle->rng == twin->rng);
+    mem_free(idle);
+    mem_free(twin);
+    live(a, &e, game_h);
+    live(b, &e, game_h);
+    CHECK(a->vte_risk > 0.002f && a->vte_risk < 0.01f && a->dvt == 0.0f);
+    CHECK(b->dvt > 0.0f && b->dvt_leg == BP_RLEG && b->vte_risk < a->vte_risk && b->vte_due > 1e-3f);
+    /* Walking with sound legs and water: nothing builds up. */
+    health *w = new_body(90);
+    e.speed = 1.4;
+    live(w, &e, game_h);
+    CHECK(w->vte_risk == 0.0f && w->dvt == 0.0f);
+    mem_free(w);
+    /* An old save: no threshold yet. */
+    a->vte_due = 0.0f;
+    e.speed = 0.0;
+    live(a, &e, 1.0);
+    CHECK(a->vte_due > 0.0f);
+    mem_free(a);
+    mem_free(b);
+}
+
 void test_vte_all(void)
 {
     TEST_PART(test_rates);
@@ -226,4 +269,5 @@ void test_vte_all(void)
     TEST_PART(test_still);
     TEST_PART(test_circuit);
     TEST_PART(test_replay);
+    TEST_PART(test_onset);
 }

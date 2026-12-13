@@ -234,6 +234,8 @@ static void alerts_vital(const health *h, alert_list *l)
     if (h->ptx_tension > 5.0f) add_alert(l, KEY, 3, "Air trapped in the chest: V vents it (panel)");
     if (h->cv.p_peri > 5.0f) add_alert(l, KEY, 3, "Blood around the heart: V on the belly drains it (panel)");
     if (h->pe > 0.3f) add_alert(l, KEY, 3, "Clot in the lungs: rest, it dissolves over days");
+    if (h->ad_type != AD_NONE && !h->ad_burst)
+        add_alert(l, KEY, 3, "Torn aorta: rest and ease the pain to keep the pressure down");
     if (h->defib.phase != DEFIB_OFF) {
         char t[64] = {0};
         int sev = defib_prompt(h, t, sizeof t);
