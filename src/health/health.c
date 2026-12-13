@@ -2,6 +2,7 @@
 #include "block.h"
 #include "chance.h"
 #include "mem.h"
+#include "vte.h"
 #include "wire.h"
 
 #include <math.h>
@@ -2498,6 +2499,9 @@ static void step_parts(health *h, const health_env *e, double dt, float gh, int 
             h->part[BP_HEAD].pain += 2.0f;
         }
     }
+    /* A clot in the lungs hurts with each breath; one in the calf aches. */
+    h->part[BP_CHEST].pain += 4.0f * ramp(h->pe, 0.05f, 0.3f);
+    if (h->dvt > 0.0f) h->part[h->dvt_leg].pain += 2.0f * ramp(h->dvt, 0.2f, 0.6f);
     h->part[BP_HEAD].pain += minf(4.0f, h->ich * 0.15f) + (h->confusion > 0.0f ? 1.5f : 0.0f) +
                              3.0f * ramp(h->sbp, 180.0f, 230.0f);
     float sum2 = 0.0f;
@@ -3391,6 +3395,58 @@ static void step_tension(health *h, float fdt)
  * system: about one artery in eight is open again at four hours and a
  * third by a day (DeWood et al. 1980, CREDITS.md). The opened territory
  * is stunned and recovers over hours. */
+/* A leg's deep veins clot where blood stands still, the wall is injured
+ * or the blood is thick (Virchow's triad): a broken leg, days without
+ * walking, dehydration. A clot grows while the cause lasts and pieces
+ * break off and lodge in the lungs, more often as the calf's muscles
+ * squeeze it; the body dissolves both over days (vte.h has the rates). */
+/* On foot and moving: the calves' muscle pump is working. */
+static int walking(const health_env *e, int awake, int lying)
+{
+    return awake && !lying && e->on_ground && e->speed > 0.5;
+}
+
+static void step_vte(health *h, float gh, float dehyd, int walking)
+{
+    h->still_h = walking ? maxf(0.0f, h->still_h - 4.0f * gh) : h->still_h + gh;
+    int broken = 0;
+    for (int leg = BP_LLEG; leg <= BP_RLEG; leg++)
+        if (h->part[leg].fracture != FX_NONE && h->part[leg].fracture_heal < 1.0f) broken = leg;
+    const float cause = vte_cause(broken, h->still_h, dehyd);
+    if (h->dvt <= 0.0f) {
+        /* No draw without a cause: the random stream stays the same for
+         * the bodies (and saved replays) that never risk a clot. */
+        const float onset = vte_onset_rate(cause, h->base.clot_gain);
+        if (onset > 0.0f && frand(h) < onset * gh) {
+            h->dvt = 0.05f;
+            h->dvt_leg = broken ? broken : (frand(h) < 0.5f ? BP_LLEG : BP_RLEG);
+        }
+    } else if (cause > 0.0f) h->dvt = minf(1.0f, h->dvt + vte_grow_rate(h->dvt, cause) * gh);
+    else h->dvt *= expf(-gh / VTE_DVT_CLEAR_H);
+    if (h->dvt > 0.0f && frand(h) < vte_throw_rate(h->dvt, walking) * gh) {
+        const float piece = h->dvt * vte_piece(frand(h));
+        h->dvt -= piece;
+        h->pe = minf(0.95f, h->pe + VTE_LUNG_SHARE * piece);
+        if (piece > 0.1f) health_log(h, "Sudden breathlessness and a sharp pain in the chest");
+    }
+    if (h->dvt < 0.01f) h->dvt = 0.0f;
+    h->pe *= expf(-gh / VTE_PE_CLEAR_H);
+    if (h->pe < 0.005f) h->pe = 0.0f;
+}
+
+/* The right ventricle is thin and built for a low-pressure circuit: made
+ * to push against much more than a mean of 40 mmHg all at once (a big
+ * clot in the lungs) it stretches, its own blood supply falls behind,
+ * and it weakens, which starves it more as the pressure that feeds it
+ * falls (McIntyre and Sasahara 1971, CREDITS.md). */
+static void step_rv(health *h, float fdt)
+{
+    h->pa_peak = maxf(h->cv.p[CC_PA], h->pa_peak - 5.0f * fdt);
+    const float load = ramp(h->pa_peak, 30.0f, 48.0f) * (1.0f + ramp(70.0f - h->dbp, 0.0f, 30.0f));
+    const float tau = load > h->rv_isch ? 90.0f : 600.0f;
+    h->rv_isch = fclamp(h->rv_isch + (minf(load, 1.0f) - h->rv_isch) * minf(1.0f, fdt / tau), 0.0f, 1.0f);
+}
+
 static void step_infarct(health *h, float fdt)
 {
     if (h->mi_artery == MI_NONE) return;
@@ -3418,6 +3474,11 @@ int health_ecg12(const health *h, ecg12_beat *out)
     out->wide = r == RHYTHM_VT || r == RHYTHM_PVT || r == RHYTHM_AVB3 || r == RHYTHM_MOBITZ2 || h->cond.last_ectopic ||
                 h->cond.paced;
     out->no_p = r == RHYTHM_AF || r == RHYTHM_FLUTTER || r == RHYTHM_VT || r == RHYTHM_PVT || r == RHYTHM_SVT;
+    /* A strained right ventricle turns the T over in the leads over it and
+     * in III. */
+    out->rv_strain = maxf(h->rv_isch, ramp(h->pa_peak, 24.0f, 40.0f));
+    static const int RIGHT[] = {LEAD_III, LEAD_V1, LEAD_V2, LEAD_V3};
+    for (size_t i = 0; i < sizeof RIGHT / sizeof RIGHT[0]; i++) out->t_inv[RIGHT[i]] = out->rv_strain;
     if (h->mi_artery == MI_NONE) return 1;
     /* Q waves come as the wall dies through (hours); the T wave turns
      * over in the hours after the artery opens, or late in a wall left
@@ -3428,7 +3489,7 @@ int health_ecg12(const health *h, ecg12_beat *out)
         const float f = infarct_facing(h->mi_artery, i);
         if (f < 0.3f) continue;
         out->q[i] = q * minf(f, 1.0f);
-        out->t_inv[i] = inv * minf(f, 1.0f);
+        out->t_inv[i] = maxf(out->t_inv[i], inv * minf(f, 1.0f));
     }
     return 1;
 }
@@ -3441,7 +3502,8 @@ int health_ecg12(const health *h, ecg12_beat *out)
 #define TROP_NG 15000.0f /* ng/L in the blood per unit of the heart lost */
 static void step_troponin(health *h, float fdt)
 {
-    const float injury = h->scar + (1.0f - h->organ[ORG_HEART]) + infarct_share(h->mi_artery) * h->mi_dead;
+    const float injury = h->scar + (1.0f - h->organ[ORG_HEART]) + infarct_share(h->mi_artery) * h->mi_dead +
+                         0.05f * h->rv_isch;
     if (injury > h->trop_injury) h->trop_cells += injury - h->trop_injury;
     h->trop_injury = injury;
     const float out_cells = h->trop_cells * fdt / (4.0f * 3600.0f), out_lymph = h->trop_lymph * fdt / (4.0f * 3600.0f);
@@ -3496,7 +3558,7 @@ static void step_breathing(health *h, const health_env *e, int arrest, int awake
         /* Pain and distress add fast, shallow breaths: they raise the rate
          * far more than they clear CO2. */
         float shallow = minf(0.5f * h->pain, 6.0f) + 18.0f * h->pneumothorax + 0.6f * h->ptx_tension +
-                        10.0f * h->lung_water;
+                        10.0f * h->lung_water + 20.0f * h->pe;
         float rr_t = rr_need + 1.2f * maxf(0.0f, h->paco2 - 40.0f) + 60.0f * maxf(0.0f, 0.93f - h->sao2) + shallow +
                      (h->lactate > 4.0f ? 0.9f * (h->lactate - 4.0f) : 0.0f) + 2.0f * maxf(0.0f, h->temp - 37.5f);
         if (!awake) rr_t = minf(rr_t, 24.0f);
@@ -3537,7 +3599,10 @@ static void step_breathing(health *h, const health_env *e, int arrest, int awake
     }
     h->paco2 = fclamp(h->paco2, 15.0f, 150.0f);
     h->pao2 = h->o2_store / O2_VOL * 713.0f;
-    float shunt = 0.02f + 0.6f * (1.0f - lung_eff);
+    /* A clot in the lungs sends all the blood through what is left open,
+     * too fast to load fully, while the blocked part is breathed for
+     * nothing. */
+    float shunt = 0.02f + 0.6f * (1.0f - lung_eff) + 0.25f * h->pe;
     float delivery = h->co * 13.4f * hb * h->sao2;                /* mL O2/min */
     float svo2 = delivery > 1.0f ? fclamp(h->sao2 * (1.0f - h->vo2 * 1000.0f / delivery), 0.05f, 0.95f) : 0.1f;
     h->sao2 = fclamp((1.0f - shunt) * severinghaus(h->pao2) + shunt * svo2, 0.0f, 1.0f);
@@ -3546,7 +3611,9 @@ static void step_breathing(health *h, const health_env *e, int arrest, int awake
         h->spo2_noise = wander(&h->vrng, h->spo2_noise, dt, 8.0, 0.005f); /* pulse-ox wander, +-0.5% */
         h->spo2_shown = fclamp(h->spo2_shown + h->spo2_noise, 0.0f, 1.0f);
     }
-    h->etco2 = h->breathing ? maxf(0.0f, h->paco2 - 3.0f - 25.0f * maxf(0.0f, 1.0f - h->co / 4.0f)) : 0.0f;
+    h->etco2 = h->breathing
+                   ? maxf(0.0f, (h->paco2 - 3.0f) * (1.0f - 0.5f * h->pe) - 25.0f * maxf(0.0f, 1.0f - h->co / 4.0f))
+                   : 0.0f;
 }
 
 /* One cause's level, for a quantity whose lower values are worse (negate
@@ -3992,6 +4059,7 @@ void health_step(health *h, const health_env *e, double dt)
     emax *= (1.0f - 0.45f * h->stun) * (1.0f - h->scar);
     ci.emax_l = ci.emax_r = emax;
     mi_squeeze(h, &ci);
+    ci.emax_r *= 1.0f - 0.7f * h->rv_isch;
     /* Resistance: the nerves; adrenaline (alpha tightens at pressor
      * levels, beta-2 opens vessels, mostly the muscles', so a fright's
      * diastolic pressure falls); sepsis and long shock slacken it; a hot
@@ -4040,6 +4108,7 @@ void health_step(health *h, const health_env *e, double dt)
     ci.p_abdomen = 40.0f * strain;
     ci.peri_ml = h->peri_ml;
     ci.peri_leak = h->peri_leak;
+    ci.pulm_block = h->pe;
     if (health_cpr_pumping(h)) {
         ci.cpr_p = CPR_MMHG_PER_CM * health_cpr_depth_cm(h->cpr.depth);
         ci.cpr_rate = CPR_RATE;
@@ -4217,6 +4286,7 @@ void health_step(health *h, const health_env *e, double dt)
     step_tension(h, (float)dt);
     step_tamponade(h, (float)dt);
     step_infarct(h, (float)dt);
+    step_rv(h, (float)dt);
     step_troponin(h, (float)dt);
 
     step_brain(h, cao2_rel, dehyd, dt);
@@ -4225,6 +4295,7 @@ void health_step(health *h, const health_env *e, double dt)
 
     /* ---- slow processes on the survival clock: infection and healing */
     step_wounds(h, e, gh, dehyd);
+    step_vte(h, gh, dehyd, walking(e, awake, lying));
     step_parts(h, e, dt, gh, awake);
 
     organ_recover(h, dehyd, gh);
@@ -4430,6 +4501,8 @@ const health_debug_kind HEALTH_DEBUG_KINDS[HEALTH_DEBUG_COUNT] = {
     {"mi-lad", "Heart attack, front wall (LAD)", HDBG_SYSTEMIC, BP_CHEST, -1},
     {"mi-rca", "Heart attack, bottom wall (RCA)", HDBG_SYSTEMIC, BP_CHEST, -1},
     {"mi-lcx", "Heart attack, side wall (LCx)", HDBG_SYSTEMIC, BP_CHEST, -1},
+    {"pe", "Clot in the lungs (massive)", HDBG_SYSTEMIC, BP_CHEST, ORG_LUNGS},
+    {"dvt", "Clot in a leg's deep veins", HDBG_SYSTEMIC, BP_LLEG, -1},
 };
 
 int health_debug_find(const char *name)
@@ -4564,6 +4637,15 @@ void health_injure(health *h, int kind, int part)
     case 48: health_heart_attack(h, MI_LAD); break; /* mi-lad */
     case 49: health_heart_attack(h, MI_RCA); break; /* mi-rca */
     case 50: health_heart_attack(h, MI_LCX); break; /* mi-lcx */
+    case 51: /* pe: a big piece of clot across both lungs' arteries */
+        h->pe = maxf(h->pe, 0.8f);
+        health_log(h, "Debug: clot in the lungs");
+        break;
+    case 52: /* dvt: a clot filling a leg's deep veins, ready to throw */
+        h->dvt = maxf(h->dvt, 0.6f);
+        h->dvt_leg = BP_LLEG;
+        health_log(h, "Debug: clot in the left leg's deep veins");
+        break;
     default: break;
     }
 }
@@ -4771,7 +4853,9 @@ static void status_tissue(const health *h, int part, status_text *s)
      * the heart can't take their blood, and late the windpipe is pushed
      * aside. */
     if (part == BP_CHEST && h->ptx_tension > 15.0f) status_add(s, 3, "windpipe shifted");
-    if (part == BP_CHEST && (h->ptx_tension > 6.0f || h->cv.p_peri > 5.0f)) status_add(s, 2, "neck veins full");
+    if (part == BP_CHEST && (h->ptx_tension > 6.0f || h->cv.p_peri > 5.0f || h->pe > 0.35f))
+        status_add(s, 2, "neck veins full");
+    if (part == h->dvt_leg && h->dvt > 0.3f) status_add(s, 2, "calf swollen, tender");
     /* Blood around the heart muffles its sounds (Beck's triad, with the
      * full neck veins and the falling pressure). */
     if (part == BP_CHEST && h->peri_ml > 100.0f) status_add(s, 2, "heart sounds muffled");
@@ -4862,6 +4946,9 @@ int health_organ_status(const health *h, int organ, char *buf, size_t n)
         if (h->ptx_tension > 5.0f) {
             s = "UNDER TENSION";
             sev = 3;
+        } else if (h->pe > 0.08f) {
+            s = h->pe > 0.3f ? "CLOT (embolism)" : "clot (embolism)";
+            sev = h->pe > 0.3f ? 3 : 2;
         } else if (h->pneumothorax > 0.05f) {
             s = "partly collapsed";
             sev = sev > 2 ? sev : 2;
@@ -4980,6 +5067,12 @@ static const wire_field HEALTH_FIELDS[] = {
     H(trop_cells),
     H(trop_lymph),
     H(troponin),
+    H(dvt),
+    H(pe),
+    H(still_h),
+    WIRE_I32R(health, dvt_leg, BP_HEAD, BP_COUNT - 1),
+    H(pa_peak),
+    H(rv_isch),
     H(apnea_time),
     H(gasp_timer),
     H(power),

@@ -365,6 +365,27 @@ Myocardial infarction:
   percentile, as used there; its timing (rising from about an hour,
   peaking within a day, clearing over days) is tuned to that.
   `src/health/ecg12.c`, `src/health/health.c`, `tests/test_ecg12.c`.
+- How a clot in the lungs loads the right ventricle follows Kenneth M.
+  McIntyre and Arthur A. Sasahara, "The hemodynamic response to pulmonary
+  embolism in patients without prior cardiopulmonary disease", *The
+  American Journal of Cardiology* 28(3):288–294, 1971.
+  <https://scilit.com/publications/b5ac11219839fe9e84c75dc55042de2a>. The pulmonary
+  pressure hardly rises until a quarter to a third of the bed is
+  blocked and climbs steeply past half. A previously healthy right
+  ventricle rarely holds a mean of 40 mmHg, and fails past that. The
+  resistance curve and the right ventricle's starving under that load
+  are tuned to those findings. `src/health/circulation.c`,
+  `src/health/health.c`, `tests/test_vte.c`.
+- The chance that a broken leg's deep veins clot comes from William H. Geerts, Kenneth I.
+  Code, Rita M. Jay, Elaine Chen and John P. Szalai, "A prospective study
+  of venous thromboembolism after major trauma", *The New England
+  Journal of Medicine* 331(24):1601–1606, 1994.
+  <https://doi.org/10.1056/NEJM199412153312401>. In that study 58% of
+  major-trauma patients without prophylaxis formed a clot, and a
+  broken femur or tibia was a risk factor. The game's figure, about
+  half of broken legs within a week, is tuned to it. Bed rest's and
+  dehydration's shares, the clot's growth, how often it throws pieces
+  and how big they are are tuned. `src/health/vte.c`, `tests/test_vte.c`.
 
 ### Body: the skeleton
 

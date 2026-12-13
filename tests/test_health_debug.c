@@ -127,6 +127,8 @@ static void test_each_kind_persists(void)
                                   : k->name[3] == 'r'                    ? MI_RCA
                                                                          : MI_LCX) &&
                  !h->mi_open && h->part[BP_CHEST].pain > 3.0f;
+        else if (!strcmp(k->name, "pe")) ok = h->pe > 0.7f && h->rr > 25.0f && h->sao2 < 0.93f;
+        else if (!strcmp(k->name, "dvt")) ok = h->dvt > 0.5f && h->part[h->dvt_leg].pain > 0.5f;
         else ok = 0; /* an entry was added without teaching this test about it */
         CHECK(ok);
         mem_free(h);

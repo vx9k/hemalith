@@ -102,6 +102,25 @@ muscle from any cause spills it into the tissue fluid, and the lymph
 carries it to the blood, so the level passes 14 ng/L about an hour
 after an infarct, reaches hundreds within hours and clears over days.
 
+A leg's deep veins clot where blood stands still, the wall is injured
+or the blood is thick (Virchow's triad). In the game those are a broken
+leg, hours without walking and dehydration (`vte.c`; rates per game
+hour). About half of broken legs clot within a week. A clot grows while
+its cause lasts and throws pieces, three times as often while the calf
+muscles pump. Most pieces are small, and about one in ten from a full
+clot blocks more than half of the lungs' arteries.
+
+In the circuit the blocked share raises the pulmonary resistance
+(`pulm_block`): hardly at all up to a third, steeply past half. The
+right ventricle pushes harder, and past a systolic of about 30–48 mmHg
+it starves (`rv_isch`) and weakens. That lowers the pressure that feeds
+it, the spiral of a massive embolism, ending in PEA once the heart runs
+empty. The blocked lung adds V/Q mismatch (oxygen falls) and dead space
+(end-tidal CO2 falls), and the breathing quickens. The twelve-lead
+shows the strain as S1 Q3 T3, with T inverted in V1 to V3, and a
+starved right ventricle leaks troponin. The body clears the lungs' clot
+over about five game days.
+
 Creative and spectator freeze the body as it was: no step, no falls,
 no creatures hunting it, until a mode with a body resumes it where it
 stood. Adrenaline speeds the heart only into the headroom left below

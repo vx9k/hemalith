@@ -160,6 +160,17 @@ typedef struct {
 
 /* Pressures from volumes, then every flow; dv gets each compartment's
  * net inflow (mL/s). */
+/* x the lungs' arterial resistance with a share of the bed blocked: the
+ * open vessels carry the flow in parallel (1 / (1 - share)), and the clot
+ * releases substances that tighten them further. Pulmonary pressure
+ * hardly rises until a quarter to a third is blocked and climbs steeply
+ * past half (McIntyre and Sasahara 1971, CREDITS.md). */
+static double pulm_r(float block)
+{
+    const double b = fmin(fmax((double)block, 0.0), 0.95);
+    return (1.0 + 2.5 * b * b) / (1.0 - b);
+}
+
 static void derive(const circ *c, const circ_input *in, const double *v, double t, double *p, double *dv, flow_out *fo)
 {
     double rr = in->rr > 0.0f ? (double)in->rr : 0.857; /* none yet: a resting beat's */
@@ -212,7 +223,7 @@ static void derive(const circ *c, const circ_input *in, const double *v, double 
     /* Right heart and lungs. */
     MOVE(CC_RA, CC_RV, fmax(0.0, p[CC_RA] - p[CC_RV]) / R_AV_VALVE);
     MOVE(CC_RV, CC_PA, fmax(0.0, p[CC_RV] - p[CC_PA]) / R_SL_VALVE);
-    MOVE(CC_PA, CC_PV, (p[CC_PA] - p[CC_PV]) / R_PULM);
+    MOVE(CC_PA, CC_PV, (p[CC_PA] - p[CC_PV]) / (R_PULM * pulm_r(in->pulm_block)));
     MOVE(CC_PV, CC_LA, (p[CC_PV] - p[CC_LA]) / R_PV_LA * open_frac(v[CC_PV], v0e[CC_PV]));
     /* Left heart. */
     MOVE(CC_LA, CC_LV, fmax(0.0, p[CC_LA] - p[CC_LV]) / R_AV_VALVE);

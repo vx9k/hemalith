@@ -364,6 +364,14 @@ thirst, hunger) run on the survival clock.
   coronary artery: the wall it feeds stops squeezing and dies over
   hours, the ECG's ST segment rises in the leads facing it, the pain
   spreads to the arm and jaw, and VF or a slow AV node can follow.
+  A broken leg, days without walking or dehydration can clot a leg's
+  deep veins (a swollen, aching calf). Pieces break off, more often
+  while walking, and lodge in the lungs. That brings sudden
+  breathlessness, a sharp pain with each breath and falling oxygen. A
+  big clot overloads the right ventricle until it fails: full neck
+  veins, a racing heart, shock and an arrest with no pulse (PEA). The
+  twelve-lead shows the strain (S1 Q3 T3), and the body dissolves the
+  clot over days.
 - **Treatment uses supplies** from a starting kit and from the world:
   leaves give plant fibre and apples, planks give sticks, two fibres make
   an improvised bandage, and two sticks and a fibre make a splint. A
