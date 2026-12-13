@@ -217,6 +217,12 @@ antiseptic runs out, or warm you up as a drink: alcohol opens the skin's
 vessels, so heat leaves faster in the cold; it dulls pain, sways and
 blurs the view, makes you vomit past ~2 g/L (and breathe it in if you are out
 cold), and days of heavy drinking halve the painkiller the liver takes.
+A large heart attack leaves the heart failing over the following game
+days (and a body can start with it): the kidneys hold salt and water to
+keep the weak ventricle filled, the ankles swell, and the pressure backs
+up into the lungs. Upright that is a tight chest; lying flat, fluid
+seeps into the lungs over hours, breathing quickens and oxygen falls.
+Sit up and rest to let it clear. (Diuretics wait on the drug engine.)
 Hard exercise (past about half your aerobic ceiling) trains you over a
 few game days: the resting pulse falls by up to a fifth, each beat moves
 more blood, and the ceiling rises by a sixth, so a pace that once soured
