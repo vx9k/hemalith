@@ -400,6 +400,14 @@ typedef struct health {
      * then what is waiting in the dead cells and in the lymph, and ng/L
      * in the blood. */
     float trop_injury, trop_cells, trop_lymph, troponin;
+    /* Venous thromboembolism: a clot in one leg's deep veins, and the share
+     * of the lungs' arteries that pieces thrown from it block. */
+    float dvt; /* 0..1 how far the clot fills the leg's deep veins */
+    float pe; /* 0..1 share of the lungs' arterial bed blocked */
+    float still_h; /* game hours the legs' muscle pump has stood idle */
+    int dvt_leg; /* BP_LLEG or BP_RLEG, the leg the clot is in */
+    float pa_peak; /* mmHg, the pulmonary artery's recent systolic peak */
+    float rv_isch; /* 0..1 how starved the right ventricle's muscle is */
     float apnea_time, gasp_timer;
 
     /* Metabolism and temperature. */
@@ -749,7 +757,7 @@ typedef struct {
 } health_debug_kind;
 
 extern const health_debug_kind HEALTH_DEBUG_KINDS[];
-#define HEALTH_DEBUG_COUNT 51
+#define HEALTH_DEBUG_COUNT 53
 
 /* The debug menu's targets: the seven body parts, then the six organs,
  * then the whole body. Each entry is listed under every target it fits:

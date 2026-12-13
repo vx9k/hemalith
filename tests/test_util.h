@@ -163,5 +163,6 @@ void test_tension_all(void);
 void test_tamponade_all(void);
 void test_infarct_all(void);
 void test_ecg12_all(void);
+void test_vte_all(void);
 
 #endif

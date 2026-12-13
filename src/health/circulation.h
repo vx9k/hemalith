@@ -74,6 +74,10 @@ typedef struct {
      * it as hard as the ventricle squeezes. */
     float peri_ml; /* mL in the sac besides the heart */
     float peri_leak; /* mL/s/mmHg from the right ventricle into the sac */
+    /* A clot in the lungs (pulmonary embolism): the share of the lungs'
+     * arterial bed it blocks. The rest carries all the flow, so the right
+     * ventricle has to push harder; past about half it cannot. */
+    float pulm_block; /* 0..1 */
 } circ_input;
 
 /* mmHg a compression adds outside the ventricles at time t: a half-sine

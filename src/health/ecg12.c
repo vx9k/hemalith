@@ -72,6 +72,8 @@ void ecg12_reading(const ecg12_beat *b, int ok, char *buf, size_t n)
     if (st) {
         name_walls(st, walls, sizeof walls);
         snprintf(buf, n, "ST elevation, %s: ACUTE MI", walls);
+    } else if (b->rv_strain >= 0.3f && !b->wide) {
+        snprintf(buf, n, "S1 Q3 T3: right heart strain");
     } else if (q) {
         name_walls(q, walls, sizeof walls);
         snprintf(buf, n, "Q waves, %s: old infarct", walls);
@@ -102,10 +104,14 @@ float ecg12_sample(const ecg12_beat *b, int lead, float t)
     if (!b->no_p) v += LEAD_P[lead] * bump(t, 0.07f, 0.035f);
     /* Dead wall under a lead leaves it looking through the hole at the
      * far wall moving away: a deep, wide Q and a smaller R. */
-    const float qd = LEAD_Q[lead] + 0.5f * q * LEAD_R[lead];
+    /* A strained right ventricle swings the axis right: a deep S in I, a
+     * Q and a taller R in III, a taller R in V1 (S1 Q3 T3). */
+    const float rs = fminf(fmaxf(b->rv_strain, 0.0f), 1.0f);
+    const float qd = LEAD_Q[lead] + 0.5f * q * LEAD_R[lead] + (lead == LEAD_III ? 0.15f * rs : 0.0f);
+    const float r = LEAD_R[lead] + (lead == LEAD_III || lead == LEAD_V1 ? 0.3f * rs : 0.0f);
     v -= qd * bump(t, QRS_T0 + 0.012f * wq, 0.010f * wq * (1.0f + q));
-    v += LEAD_R[lead] * (1.0f - 0.75f * q) * bump(t, QRS_T0 + 0.035f * wq, 0.011f * wq);
-    v -= LEAD_S[lead] * bump(t, QRS_T0 + 0.058f * wq, 0.011f * wq);
+    v += r * (1.0f - 0.75f * q) * bump(t, QRS_T0 + 0.035f * wq, 0.011f * wq);
+    v -= (LEAD_S[lead] + (lead == LEAD_I ? 0.4f * rs : 0.0f)) * bump(t, QRS_T0 + 0.058f * wq, 0.011f * wq);
     /* From the J point on, the injury current's offset; the T wave sits on
      * it, turned over as the wall heals, and a wide beat's T opposes its
      * QRS. */

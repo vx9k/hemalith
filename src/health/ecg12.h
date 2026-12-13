@@ -23,6 +23,7 @@ typedef struct {
     float q[LEAD_COUNT];    /* 0..1 how deep a pathological Q wave is (dead wall under the lead) */
     float t_inv[LEAD_COUNT]; /* 0..1 how far the T wave has turned over */
     float qt;               /* s from the QRS's start to the T wave's end */
+    float rv_strain;        /* 0..1 a right ventricle pushing too hard (a clot in the lungs) */
     int wide;               /* the QRS started in a ventricle: 0.14 s instead of 0.09 */
     int no_p;               /* no P wave before the QRS (AF, flutter, VT, junctional) */
 } ecg12_beat;
@@ -33,7 +34,8 @@ float ecg12_sample(const ecg12_beat *b, int lead, float t);
 /* The machine's reading of a printed beat (ok 0: no organised beats to
  * print), as a printout's top line: ST elevation in two neighbouring
  * leads of a wall (0.1 mV, 0.15 in V2 and V3) names that wall's acute
- * infarct; else Q waves name an old one, then a wide QRS, then ST
+ * infarct; else a strained right ventricle (S1 Q3 T3), Q waves naming
+ * an old infarct, a wide QRS, then ST
  * lowered across the leads (ischaemia), else normal. */
 void ecg12_reading(const ecg12_beat *b, int ok, char *buf, size_t n);
 
