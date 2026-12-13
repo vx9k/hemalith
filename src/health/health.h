@@ -449,6 +449,8 @@ typedef struct health {
     int tdp;
     float tdp_risk, tdp_due;
     float valve[4]; /* 0..1 aortic stenosis, aortic regurgitation, mitral stenosis, mitral regurgitation (CV_*) */
+    float orth_risk, orth_due; /* summed hazard of fainting on standing, and its threshold */
+    float upright_s; /* s on its feet since lying or sitting, to 600 */
     float hf; /* 0..1 heart failure: a weak, remodelled left ventricle (after an infarct, or from the start) */
     float ppv; /* mmHg in the lungs' veins, smoothed over the breaths */
     float fitness; /* 0..1 training: built by hard exercise over game days, fading over weeks without */

@@ -329,6 +329,8 @@ void health_init(health *h, uint32_t seed)
     h->vte_due = due_after(hash32(seed ^ 0x7E1A0C10u));
     h->ad_due = due_after(hash32(seed ^ 0xA0127A00u));
     h->tdp_due = due_after(hash32(seed ^ 0x7D9C0A00u));
+    h->orth_due = due_after(hash32(seed ^ 0x0A7B5000u));
+    h->upright_s = 600.0f; /* long on its feet: no rise to faint from */
     h->base.hr_rest = HR_REST;
     h->base.map_set = MAP_SET;
     h->base.pain_gain = h->base.clot_gain = h->base.metab_gain = 1.0f;
@@ -1951,6 +1953,8 @@ static health_posture posture_of(const health_env *e)
     return (health_posture){1, 0.3f, 0.12f, -0.6f, -0.2f, 0.0f, HEALTH_UPRIGHT, 0.0f};
 }
 
+static int start_faint(health *h);
+
 /* Getting the legs up toward the heart (a crouch, sitting down) keeps the
  * blood from pooling in them and squeezes their veins: it eases the
  * reflex, a full crouch to about half. Lying flat (out cold) ends it. */
@@ -1959,6 +1963,15 @@ static void step_vagal(health *h, const health_env *e, double dt, int awake)
     float vagal_t = 0.0f;
     const float legs_up = fclamp((0.6f + posture_of(e).h_legs) / 0.3f, 0.0f, 1.0f);
     if (h->faint_drive > 0.0f && awake) vagal_t = 1.0f - 0.55f * legs_up;
+    /* In the first minute after getting up, too little reaching the brain
+     * (blood lost, heat's open skin) tips into the reflex: the half-empty
+     * ventricle squeezing hard sets it off, and the body goes down
+     * (Wieling et al. 2009, CREDITS.md). */
+    h->upright_s = legs_up < 0.1f ? minf(h->upright_s + (float)dt, 600.0f) : 0.0f;
+    const float starved = awake && legs_up < 0.1f && h->upright_s < 60.0f ? ramp(0.85f - h->brain_o2, 0.0f, 0.2f)
+                                                                          : 0.0f;
+    if (onset_due(h, &h->orth_risk, &h->orth_due, 0.6f * starved * (float)dt) && start_faint(h))
+        health_log(h, "Standing, the world greys and narrows");
     h->vagal = lag(h->vagal, vagal_t, dt, vagal_t > h->vagal ? 4.0 : 5.0);
     h->faint_drive = maxf(0.0f, h->faint_drive - (float)dt);
 }
@@ -3915,6 +3928,11 @@ static void step_brain(health *h, float cao2_rel, float dehyd, double dt)
     want = minf(want, minf(cons_low(h->organ[ORG_BRAIN], 1.0f, 0.6f, 0.3f), cons_low(-h->icp, -20.0f, -28.0f, -35.0f)));
     want = minf(want, minf(cons_low(-dehyd, -0.05f, -0.1f, -0.25f), cons_low(h->fat, 3000.0f, 2000.0f, 500.0f)));
     if (h->confusion > 0.0f) want = minf(want, 0.75f);
+    /* Out in a faint, the reflex's vagal tone outlasts the fall: the
+     * slow heart and slack vessels keep the brain short until it fades,
+     * so the faint lasts ten to twenty seconds, not the few the brain
+     * itself needs. */
+    if (!health_awake(h) && h->vagal > 0.08f) want = minf(want, 0.3f);
     /* Consciousness goes within a second or two of the brain's oxygen
      * failing, and comes back more slowly once it returns; a blow to the
      * head or a stopped heart switches it off at once. */
@@ -4576,7 +4594,8 @@ health_senses health_get_senses(const health *h)
                         (h->concussion > 0.0f ? 0.3f : 0.0f) + 0.8f * ramp(h->bac, 0.5f, 2.5f) +
                         0.4f * ramp(opioid_free(h), 15.0f, 40.0f),
                     0.0f, 1.0f);
-    v.tunnel = maxf(ramp(beta, 0.6f, 0.95f), ramp(h->vagal, 0.3f, 0.8f)); /* greying out */
+    v.tunnel = maxf(maxf(ramp(beta, 0.6f, 0.95f), ramp(h->vagal, 0.3f, 0.8f)), /* greying out */
+                    ramp(0.82f - h->brain_o2, 0.0f, 0.2f));
     v.sway = minf(1.0f, v.sway + 0.4f * h->vagal);
     v.jaundice = fclamp((0.6f - h->organ[ORG_LIVER]) / 0.4f, 0.0f, 1.0f);
     /* Post-concussion vision clears over the last two minutes of the
@@ -5427,6 +5446,9 @@ static const wire_field HEALTH_FIELDS[] = {
     H(valve[2]),
     H(valve[3]),
     H(ppv),
+    H(orth_risk),
+    H(orth_due),
+    H(upright_s),
     H(brain_o2),
     H(ich),
     H(ich_rate),

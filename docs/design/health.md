@@ -139,6 +139,23 @@ leak at its fullest, fatal within a minute), otherwise into the chest
 (1.5 L/min). Treatment that lowers the pressure waits for the drug
 engine. Until then, rest and painkillers are what the player has.
 
+Fainting on getting up:
+
+- **Trigger.** `upright_s` counts seconds on the feet since the legs
+  were last raised: lying, sitting or a crouch. It starts at 600, so
+  new bodies count as long upright. For the first 60 s, a brain short of
+  oxygen (`brain_o2` under 0.85) feeds a summed hazard,
+  0.6·ramp(0.85 − b, 0, 0.2) per second, which sets off the vasovagal
+  faint (`start_faint`).
+- **What results.** A healthy rise dips the MAP to about 83 and never
+  faints. After 18% blood loss, or with a core of 38.8 °C in 42 °C air,
+  the brain's oxygen falls to about 0.3 and the body goes down 15–30 s
+  after rising.
+- **Coming round.** While the reflex's vagal tone stays above 0.08,
+  consciousness is held below 0.3. Flat, a faint lasts about 12 s.
+- **View.** Tunnel vision also follows the brain's oxygen:
+  ramp(0.82 − b, 0, 0.2).
+
 Valve disease: `valve[CV_*]`, 0..1, for aortic and mitral stenosis and
 regurgitation. A stenosed valve passes the lesser of its healthy linear
 flow and the Gorlin orifice flow, 44.3 (aortic) or 37.7 (mitral) times
