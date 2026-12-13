@@ -65,12 +65,21 @@ static void test_crisis(void)
         live(ab[k], &e, 5.0);
         health_injure(ab[k], health_debug_find("crisis"), -1);
     }
-    float hr_rest = a->hr;
-    live(a, &e, 30.0);
+    float hr_rest = a->hr, head = 0.0f;
+    int alert = 0;
+    /* The pressure swings 180-225 over ~10 s as the reflex fights it, and
+     * the headache follows each beat's systolic, so the headache and the
+     * warning are looked for over the first half minute, not at one
+     * instant of the swing. */
+    for (int i = 0; i < 30 * 60; i++) {
+        health_step(a, &e, 1.0 / 60.0);
+        head = fmaxf(head, a->part[BP_HEAD].pain);
+        if (i % 60 == 0) alert |= has_alert(a, "Hypertensive crisis");
+    }
     /* The baroreflex brakes the heart against the pressure, so the rate
      * stays only a little up, as in many such crises. */
     CHECK(a->sbp > 180.0f && a->dbp > 110.0f && a->hr > hr_rest);
-    CHECK(a->part[BP_HEAD].pain > 0.5f && has_alert(a, "Hypertensive crisis"));
+    CHECK(head > 0.5f && alert);
     live(a, &e, 150.0);
     live(b, &e, 180.0);
     CHECK(a->rng == b->rng && a->strain == b->strain && a->rhythm == b->rhythm && a->map == b->map);

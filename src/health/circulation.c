@@ -103,17 +103,41 @@ static double outside(const circ_input *in, int i)
     }
 }
 
+/* Emptied below its unstressed volume, a vessel can't keep its round
+ * section: a slight pull from inside buckles the wall and it flattens,
+ * giving its blood up instead of sucking more in (Shapiro 1977's
+ * collapsible tube, see CREDITS.md). The pressure inside levels off this
+ * far below the pressure around it, approached exponentially so that the
+ * slope at v0 is still 1/C. A linear law let a bled-out circuit pull its
+ * veins tens of mmHg below the air. */
+#define P_COLLAPSE 2.0
+
+static double collapse(double s, double c) { return P_COLLAPSE * expm1(s / (c * P_COLLAPSE)); }
+
 /* Elastic pressure of a vessel holding v. Veins with a vmax stiffen as
  * they fill (Heldt et al. 2002's arctangent law), which is what stops the
  * legs taking the whole blood volume when standing. */
 static double vessel_pressure(const circ *c, int i, double v, double v0)
 {
     double s = v - v0;
-    if (c->vmax[i] > 0.0 && s > 0.0) {
+    if (s < 0.0) return collapse(s, c->c[i]);
+    if (c->vmax[i] > 0.0) {
         double x = fmin(PI_D * s / (2.0 * c->vmax[i]), 1.55);
         return 2.0 * c->vmax[i] / (PI_D * c->c[i]) * tan(x);
     }
     return s / c->c[i];
+}
+
+/* How open a vessel is to flow: a flattening vessel's section shrinks with
+ * its volume, and a tube's resistance grows as the inverse square of its
+ * section (Poiseuille), so an emptied vein chokes the flow through it.
+ * That is why the return to the heart stops growing once the great veins
+ * collapse (Shapiro 1977). */
+static double open_frac(double v, double v0)
+{
+    if (v >= v0) return 1.0;
+    double a = v / v0;
+    return a * a;
 }
 
 typedef struct {
@@ -136,12 +160,19 @@ static void derive(const circ *c, const circ_input *in, const double *v, double 
     double v_heart = v[CC_RA] + v[CC_RV] + v[CC_LA] + v[CC_LV];
     double peri = fmax(0.0, 0.4 * expm1((v_heart - 500.0) / 80.0));
     static const int CHAMBER[4] = {CC_RA, CC_RV, CC_LA, CC_LV};
+    double v0e[CC_COUNT] = {0}; /* each compartment's unstressed volume now */
     for (int k = 0; k < 4; k++) {
         double f = (k == CH_RA || k == CH_LA) ? fa : fv * vent_on;
         double peak = fmax(0.0, c->emax0[k] * scale[k] - c->emin0[k]);
         double e = c->emin0[k] + peak * f;
         int i = CHAMBER[k];
-        p[i] = e * (v[i] - c->v0[i]) + peri + outside(in, i) + (i == CC_RV || i == CC_LV ? push : 0.0);
+        double s = v[i] - c->v0[i];
+        /* Muscle shortened past its unstressed volume develops no force:
+         * below it only the wall's own recoil acts, and it gives way the
+         * way a vessel's does. */
+        p[i] = (s < 0.0 ? collapse(s, c->c[i]) : e * s) + peri + outside(in, i) +
+               (i == CC_RV || i == CC_LV ? push : 0.0);
+        v0e[i] = c->v0[i];
     }
     for (int i = CC_PA; i < CC_COUNT; i++) {
         if (i == CC_LA || i == CC_LV) continue;
@@ -152,6 +183,7 @@ static void derive(const circ *c, const circ_input *in, const double *v, double 
         if (i == CC_SPLANCH) v0 *= fmax(1.0 + 2.0 * ((double)in->v0_scale - 1.0), 0.6);
         else if (i >= CC_BRAIN) v0 *= (double)in->v0_scale;
         p[i] = vessel_pressure(c, i, v[i], v0) + outside(in, i);
+        v0e[i] = v0;
     }
 
     memset(dv, 0, sizeof(double) * CC_COUNT);
@@ -167,7 +199,7 @@ static void derive(const circ *c, const circ_input *in, const double *v, double 
     MOVE(CC_RA, CC_RV, fmax(0.0, p[CC_RA] - p[CC_RV]) / R_AV_VALVE);
     MOVE(CC_RV, CC_PA, fmax(0.0, p[CC_RV] - p[CC_PA]) / R_SL_VALVE);
     MOVE(CC_PA, CC_PV, (p[CC_PA] - p[CC_PV]) / R_PULM);
-    MOVE(CC_PV, CC_LA, (p[CC_PV] - p[CC_LA]) / R_PV_LA);
+    MOVE(CC_PV, CC_LA, (p[CC_PV] - p[CC_LA]) / R_PV_LA * open_frac(v[CC_PV], v0e[CC_PV]));
     /* Left heart. */
     MOVE(CC_LA, CC_LV, fmax(0.0, p[CC_LA] - p[CC_LV]) / R_AV_VALVE);
     fo->q_aov = fmax(0.0, p[CC_LV] - p[CC_AO]) / R_SL_VALVE;
@@ -189,13 +221,14 @@ static void derive(const circ *c, const circ_input *in, const double *v, double 
          * siphon helps the head, so its inflow sees a waterfall. */
         double down = b == CB_BRAIN ? fmax(p[vein], 0.0) : p[vein];
         double q_in = fmax(0.0, p[art] - col - down) / (c->r_bed0[b] * (double)in->r_bed[b]);
-        double q_out = (p[vein] + col - p[out]) / c->r_ven[b];
+        double g_out = open_frac(v[vein], v0e[vein]) / c->r_ven[b];
+        double q_out = (p[vein] + col - p[out]) * g_out;
         /* Those collapsed neck veins also stop the column siphoning the
          * brain's veins below zero: past the collapse it drains as if
          * into open air. Without this, standing emptied the head and the
          * clamp on an empty compartment conjured the overdraft back,
          * which kept a bleeding body's volume up. */
-        if (b == CB_BRAIN) q_out = (p[vein] - fmax(p[out] - col, 0.0)) / c->r_ven[b];
+        if (b == CB_BRAIN) q_out = (p[vein] - fmax(p[out] - col, 0.0)) * g_out;
         /* Leg veins have valves: blood can't fall back down them. */
         if (b == CB_LEGS) q_out = fmax(0.0, q_out);
         MOVE(art, vein, q_in);
@@ -206,8 +239,8 @@ static void derive(const circ *c, const circ_input *in, const double *v, double 
         dv[art] -= d_art;
         drained[art] += d_art;
     }
-    MOVE(CC_IVC, CC_RA, (p[CC_IVC] - p[CC_RA]) / R_IVC_RA);
-    MOVE(CC_SVC, CC_RA, (p[CC_SVC] - p[CC_RA]) / R_SVC_RA);
+    MOVE(CC_IVC, CC_RA, (p[CC_IVC] - p[CC_RA]) / R_IVC_RA * open_frac(v[CC_IVC], v0e[CC_IVC]));
+    MOVE(CC_SVC, CC_RA, (p[CC_SVC] - p[CC_RA]) / R_SVC_RA * open_frac(v[CC_SVC], v0e[CC_SVC]));
 #undef MOVE
 
     for (int i = 0; i < CC_COUNT; i++) {

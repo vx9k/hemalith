@@ -3,9 +3,10 @@
  * (1998) model them (CREDITS.md).
  *
  * Four heart chambers stiffen and relax on their own cycles (time-varying
- * elastance), valves let blood go one way, arteries and veins stretch, and
- * blood flows between them by pressure difference over resistance, with
- * gravity acting on every column. Pressures, pulses and stroke volume come
+ * elastance), valves let blood go one way, arteries and veins stretch (and
+ * flatten when emptied, Shapiro 1977), and blood flows between them by
+ * pressure difference over resistance, with gravity acting on every
+ * column. Pressures, pulses and stroke volume come
  * out of that: nothing here states what blood pressure should be.
  *
  * It does not decide when the chambers fire (conduction.c), how tight the

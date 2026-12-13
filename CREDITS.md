@@ -21,6 +21,13 @@ implements the method, not for work that was only read.
   compartments, their resistances and compliances, the veins that stiffen
   as they fill (arctangent law) and the hydrostatic columns of a standing
   body. `src/health/circulation.c`.
+- Ascher H. Shapiro, "Steady flow in collapsible tubes", *Journal of
+  Biomechanical Engineering* 99(3):126–147, 1977.
+  <https://doi.org/10.1115/1.3426281>. A vessel whose wall buckles and
+  flattens once the pressure outside it exceeds the pressure inside,
+  instead of sucking, and the resistance of a collapsing tube rising as
+  its section shrinks: the collapse of the drained vessels and the
+  choked venous return. `src/health/circulation.c`.
 - Nikos Stergiopulos, Jean-Jacques Meister and Nico Westerhof,
   "Determinants of stroke volume and systolic and diastolic aortic
   pressure", *American Journal of Physiology* 270(6):H2050–H2059, 1996.
