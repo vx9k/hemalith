@@ -231,6 +231,7 @@ static void alerts_vital(const health *h, alert_list *l)
     else if (h->rhythm == RHYTHM_AF) add_alert(l, KEY, 2, "Irregular heartbeat (AF)");
     else if (h->rhythm == RHYTHM_FLUTTER) add_alert(l, KEY, 2, "Fast heartbeat (atrial flutter)");
     else if (h->rhythm == RHYTHM_SVT) add_alert(l, KEY, 2, "Racing heart (SVT): hold B to bear down");
+    if (h->ptx_tension > 5.0f) add_alert(l, KEY, 3, "Air trapped in the chest: V vents it (panel)");
     if (h->defib.phase != DEFIB_OFF) {
         char t[64] = {0};
         int sev = defib_prompt(h, t, sizeof t);
@@ -779,10 +780,12 @@ static const struct {
     {"Morphine", "M", "Strong relief. Too much, or with drink, and breathing stops.", TREAT_MORPHINE},
     {"Naloxone", "O", "Reverses an opioid overdose for about an hour.", TREAT_NALOXONE},
     {"Spirits", "L", "A drink: warm and numb, but heat and water leave faster.", TREAT_SPIRITS},
-    {"Antibiotics", "A", "For infection. With none to treat, they only upset the gut.", TREAT_ANTIBIOTIC},
+    {"Antibiotic", "A", "For infection. With none to treat, they only upset the gut.", TREAT_ANTIBIOTIC},
     {"Eat", "E", "The food in hand, else the best there is.", TREAT_EAT},
     {"Drink", "R", "Standing in or facing water, or a full bucket.", TREAT_DRINK},
     {"Adrenaline", "N", "For a stopped heart. On a beating one it races and can derail.", TREAT_ADRENALINE},
+    {"Decompress", "V", "A needle lets air trapped in the chest out. In a sound chest it lets air in.",
+     TREAT_DECOMPRESS},
     {"Vest", "G", "Defibrillator vest on or off. Its AED shocks fibrillation by itself.", TREAT_VEST},
 };
 
@@ -1263,7 +1266,8 @@ static void panel(ui *u, const health *h, hud_state *s)
     for (int i = 0; i < nb; i++) {
         float bx = c1 + (float)(i % per_row) * (bw + gap), by2 = foot + 4 + (i >= per_row ? 13.0f : 0.0f);
         int hot = in_rect(s, bx, by2, bw, 12);
-        int risky = BUTTONS[i].treat == TREAT_ADRENALINE || BUTTONS[i].treat == TREAT_MORPHINE;
+        int risky = BUTTONS[i].treat == TREAT_ADRENALINE || BUTTONS[i].treat == TREAT_MORPHINE ||
+                    BUTTONS[i].treat == TREAT_DECOMPRESS;
         ui_rect(u, bx, by2, bw, 12, hot ? ui_rgba(66, 58, 58, 255) : ui_rgba(30, 28, 28, 255));
         ui_frame(u, bx, by2, bw, 12, 1, risky ? ui_alpha(SEV[2], hot ? 1.0f : 0.6f) : (hot ? C_ACCENT : C_BORDER));
         char lab[24] = {0};

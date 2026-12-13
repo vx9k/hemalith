@@ -261,6 +261,7 @@ static void key_cb(SDL_Window *win, int key, int sc, int action, int mods)
         else if (key == SDL_SCANCODE_C) g_in.treat = TREAT_COOL;
         else if (key == SDL_SCANCODE_X) g_in.treat = TREAT_REDUCE;
         else if (key == SDL_SCANCODE_N) g_in.treat = TREAT_ADRENALINE;
+        else if (key == SDL_SCANCODE_V) g_in.treat = TREAT_DECOMPRESS;
         else if (key == SDL_SCANCODE_J) g_in.treat = TREAT_SHOCK;
         else if (key == SDL_SCANCODE_RIGHTBRACKET) g_in.treat = TREAT_DEFIB_UP;
         else if (key == SDL_SCANCODE_LEFTBRACKET) g_in.treat = TREAT_DEFIB_DOWN;

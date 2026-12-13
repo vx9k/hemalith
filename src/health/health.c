@@ -523,6 +523,15 @@ static void head_injury(health *h, float s)
     }
 }
 
+/* A rib's end that tore the lung: about one tear in five leaves a flap
+ * that lets air out of the lung and won't let it back, and the
+ * pneumothorax goes on to tension. One already vented by a needle stays
+ * vented. */
+static void ptx_tear(health *h)
+{
+    if (h->ptx_valve == PTX_NONE && frand(h) < 0.2f) h->ptx_valve = PTX_VALVE;
+}
+
 static void chest_injury(health *h, float s)
 {
     if (s < 0.1f) return;
@@ -533,6 +542,7 @@ static void chest_injury(health *h, float s)
         if (frand(h) < 0.35f) {
             h->pneumothorax = minf(1.0f, h->pneumothorax + 0.15f + 0.45f * frand(h));
             health_log(h, "Collapsed lung (pneumothorax)");
+            ptx_tear(h);
         }
     }
     h->organ[ORG_LUNGS] = maxf(0.0f, h->organ[ORG_LUNGS] - 0.4f * ramp(s, 0.4f, 1.2f));
@@ -1136,6 +1146,37 @@ static int treat_device(health *h, int what, char *msg, size_t msg_size)
     return 1;
 }
 
+/* Needle decompression: a long cannula through the chest wall at the
+ * second intercostal space. About a third of chests are thicker there
+ * than the needle is long, and the cannula never reaches the air (Ahmad
+ * et al. 2025, CREDITS.md); a bigger body's more often. Where there was
+ * no air, the needle lets some in. */
+static int treat_decompress(health *h, char *msg, size_t msg_size)
+{
+    if (h->ptx_valve == PTX_VENTED) {
+        snprintf(msg, msg_size, "A needle is already in: the air has a way out");
+        return 0;
+    }
+    medbag_take(&h->bag, MB_NEEDLE);
+    body_part *c = &h->part[BP_CHEST];
+    c->pain_spike = maxf(c->pain_spike, 6.0f);
+    const float miss = fclamp(0.33f + 0.012f * (h->base.mass - 75.0f), 0.1f, 0.7f);
+    if (frand(h) < miss) {
+        snprintf(msg, msg_size, "No hiss: the needle didn't reach the air");
+        return 1;
+    }
+    const int tense = h->ptx_tension > 1.0f;
+    if (h->pneumothorax < 0.05f) {
+        h->pneumothorax = 0.15f;
+        health_log(h, "Collapsed lung (needle)");
+        snprintf(msg, msg_size, "No air came out: the needle let some in");
+    } else {
+        snprintf(msg, msg_size, tense ? "A rush of air: the pressure is out" : "A little air hissed out");
+    }
+    h->ptx_valve = PTX_VENTED;
+    return 1;
+}
+
 static int treat_vest(health *h, char *msg, size_t msg_size)
 {
     if (h->vest.worn || h->vest.fitting > 0.0f) {
@@ -1493,6 +1534,7 @@ int health_treat(health *h, inventory *inv, int part, int what, int water_nearby
         return 1;
     }
     case TREAT_VEST: return treat_vest(h, msg, msg_size);
+    case TREAT_DECOMPRESS: return treat_decompress(h, msg, msg_size);
     case TREAT_CPR: return treat_cpr(h, msg, msg_size);
     case TREAT_CPR_RUN: return treat_cpr_run(h, msg, msg_size);
     case TREAT_CPR_DEEPER:
@@ -2659,6 +2701,7 @@ static void step_cpr(health *h, float fdt)
         if (frand(h) < 0.1f) {
             h->pneumothorax = minf(1.0f, h->pneumothorax + 0.1f + 0.3f * frand(h));
             health_log(h, "Collapsed lung (pneumothorax)");
+            ptx_tear(h);
         }
     }
 }
@@ -3214,12 +3257,33 @@ static void step_drugs(health *h, float fdt, float gh, int awake, int lying)
     health_log(h, "Vomited while unconscious and breathed it in");
 }
 
+/* Tension pneumothorax: each breath draws air through the flap into the
+ * chest and none goes back. The lung goes down first, to half of
+ * what the lungs do lost; after that the trapped air builds pressure
+ * around the heart, about 1 mmHg per minute of breathing at 15 a
+ * minute, faster the harder the body breathes, so the shock and the
+ * arrest it ends in come over a quarter of an hour. A needle's vent
+ * lets it out within seconds. */
+#define PTX_FULL 0.5f
+#define PTX_MAX_MMHG 40.0f
+static void step_tension(health *h, float fdt)
+{
+    if (h->ptx_valve == PTX_VENTED) h->ptx_tension *= expf(-fdt / 3.0f);
+    if (h->ptx_valve != PTX_VALVE || !h->breathing) return;
+    const float breaths = h->rr / 15.0f * fdt / 60.0f; /* resting minutes' worth of breathing */
+    if (h->pneumothorax < PTX_FULL) h->pneumothorax = minf(PTX_FULL, h->pneumothorax + 0.06f * breaths);
+    else h->ptx_tension = minf(PTX_MAX_MMHG, h->ptx_tension + 1.0f * breaths);
+}
+
 /* Breathing and the blood gases: the rate the brainstem asks for, what
  * reaches the alveoli, and the oxygen and CO2 that leaves in the blood. */
 static void step_breathing(health *h, const health_env *e, int arrest, int awake, float vo2_frac, float hb, double dt)
 {
     const float fdt = (float)dt;
     float lung_eff = h->organ[ORG_LUNGS] * (1.0f - h->pneumothorax) * (1.0f - fclamp(h->lung_water / 1.5f, 0.0f, 0.9f));
+    /* Air under tension pushes the heart and windpipe across and squeezes
+     * the other lung too. */
+    lung_eff *= 1.0f - 0.5f * ramp(h->ptx_tension, 5.0f, 25.0f);
     h->resp_stun = maxf(0.0f, h->resp_stun - fdt);
     int drive_ok = h->organ[ORG_BRAIN] > 0.08f && !(arrest && h->arrest_time > 20.0f) && h->resp_stun <= 0.0f;
     /* A weight on the chest (or, less, on the belly, splinting the
@@ -3238,7 +3302,8 @@ static void step_breathing(health *h, const health_env *e, int arrest, int awake
         float rr_need = 12.0f + 26.0f * vo2_frac;
         /* Pain and distress add fast, shallow breaths: they raise the rate
          * far more than they clear CO2. */
-        float shallow = minf(0.5f * h->pain, 6.0f) + 18.0f * h->pneumothorax + 10.0f * h->lung_water;
+        float shallow = minf(0.5f * h->pain, 6.0f) + 18.0f * h->pneumothorax + 0.6f * h->ptx_tension +
+                        10.0f * h->lung_water;
         float rr_t = rr_need + 1.2f * maxf(0.0f, h->paco2 - 40.0f) + 60.0f * maxf(0.0f, 0.93f - h->sao2) + shallow +
                      (h->lactate > 4.0f ? 0.9f * (h->lactate - 4.0f) : 0.0f) + 2.0f * maxf(0.0f, h->temp - 37.5f);
         if (!awake) rr_t = minf(rr_t, 24.0f);
@@ -3479,7 +3544,11 @@ static void organ_recover(health *h, float dehyd, float gh)
     if (h->map > 65.0f && dehyd < 0.05f) h->organ[ORG_KIDNEYS] += 0.003f * gh;
     h->organ[ORG_GUT] += 0.005f * gh;
     for (int i = 0; i < ORG_COUNT; i++) h->organ[i] = fclamp(h->organ[i], 0.0f, 1.0f);
-    h->pneumothorax = maxf(0.0f, h->pneumothorax - (h->pneumothorax < 0.3f ? 0.01f : 0.005f) * gh);
+    /* A lung still leaking through its flap doesn't seal; once it has
+     * re-expanded, the needle comes out. */
+    if (h->ptx_valve != PTX_VALVE)
+        h->pneumothorax = maxf(0.0f, h->pneumothorax - (h->pneumothorax < 0.3f ? 0.01f : 0.005f) * gh);
+    if (h->pneumothorax <= 0.0f && h->ptx_valve == PTX_VENTED) h->ptx_valve = PTX_NONE;
     h->ich = maxf(0.0f, h->ich - 0.2f * gh);
 }
 
@@ -3773,7 +3842,7 @@ void health_step(health *h, const health_env *e, double dt)
     float insp = h->breathing && h->breath_phase < 0.4f ? sinf(3.1415927f * h->breath_phase / 0.4f) : 0.0f;
     /* Straining takes a waking body: one passed out lets go. */
     const float strain = health_awake(h) ? e->bearing_down : 0.0f;
-    ci.p_thorax = -4.0f - 4.0f * insp + 40.0f * strain + 12.0f * h->pneumothorax * h->pneumothorax;
+    ci.p_thorax = -4.0f - 4.0f * insp + 40.0f * strain + 12.0f * h->pneumothorax * h->pneumothorax + h->ptx_tension;
     ci.p_abdomen = 40.0f * strain;
     if (health_cpr_pumping(h)) {
         ci.cpr_p = CPR_MMHG_PER_CM * health_cpr_depth_cm(h->cpr.depth);
@@ -3947,6 +4016,7 @@ void health_step(health *h, const health_env *e, double dt)
     }
 
     step_breathing(h, e, arrest, awake, vo2_frac, hb, dt);
+    step_tension(h, (float)dt);
 
     step_brain(h, cao2_rel, dehyd, dt);
 
@@ -4154,6 +4224,7 @@ const health_debug_kind HEALTH_DEBUG_KINDS[HEALTH_DEBUG_COUNT] = {
     {"svt", "Supraventricular tachycardia", HDBG_SYSTEMIC, BP_HEAD, ORG_HEART},
     {"shock-ac", "Electric shock (230 V, 1 s)", HDBG_SYSTEMIC, BP_LARM, -1},
     {"lightning", "Lightning strike", HDBG_SYSTEMIC, BP_LARM, -1},
+    {"tension-ptx", "Tension pneumothorax", HDBG_SYSTEMIC, BP_CHEST, ORG_LUNGS},
 };
 
 int health_debug_find(const char *name)
@@ -4276,6 +4347,11 @@ void health_injure(health *h, int kind, int part)
     case 43: set_rhythm(h, RHYTHM_SVT); break;
     case 44: health_electrocute(h, 230.0, 50.0, 1.0, p, SHOCK_FEET, 0); break; /* shock-ac */
     case 45: health_lightning(h, 2000.0, 2e-4, p, SHOCK_FEET); break; /* lightning */
+    case 46: /* tension-ptx: a collapsed lung whose tear has become a valve */
+        h->pneumothorax = maxf(h->pneumothorax, 0.4f);
+        h->ptx_valve = PTX_VALVE;
+        health_log(h, "Debug: tension pneumothorax");
+        break;
     default: break;
     }
 }
@@ -4479,6 +4555,11 @@ static void status_tissue(const health *h, int part, status_text *s)
     const body_part *p = &h->part[part];
     if (p->internal > 1.0f)
         status_add(s, p->internal > 20.0f ? 3 : 2, "internal bleeding %.0f mL/min", (double)p->internal);
+    /* Tension's signs, as a rescuer finds them: the neck veins fill as
+     * the heart can't take their blood, and late the windpipe is pushed
+     * aside. */
+    if (part == BP_CHEST && h->ptx_tension > 15.0f) status_add(s, 3, "windpipe shifted");
+    if (part == BP_CHEST && h->ptx_tension > 6.0f) status_add(s, 2, "neck veins full");
     if (p->crush > 0.05f) status_add(s, p->crush > 0.5f ? 3 : 2, "crushed muscle %.0f%%", (double)(p->crush * 100.0f));
     else if (p->integrity < 0.95f)
         status_add(s, p->integrity < 0.3f ? 2 : 1, "%s", p->integrity < 0.5f ? "badly bruised" : "bruised");
@@ -4560,7 +4641,10 @@ int health_organ_status(const health *h, int organ, char *buf, size_t n)
         } else s = f > 0.85f ? "sinus rhythm" : "weakened";
         break;
     case ORG_LUNGS:
-        if (h->pneumothorax > 0.05f) {
+        if (h->ptx_tension > 5.0f) {
+            s = "UNDER TENSION";
+            sev = 3;
+        } else if (h->pneumothorax > 0.05f) {
             s = "partly collapsed";
             sev = sev > 2 ? sev : 2;
         } else if (h->lung_water > 0.05f) {
@@ -4665,6 +4749,8 @@ static const wire_field HEALTH_FIELDS[] = {
     H(etco2),
     H(lung_water),
     H(pneumothorax),
+    H(ptx_tension),
+    WIRE_I32R(health, ptx_valve, PTX_NONE, PTX_VENTED),
     H(apnea_time),
     H(gasp_timer),
     H(power),

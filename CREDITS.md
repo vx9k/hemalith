@@ -296,6 +296,25 @@ Transcutaneous pacing:
   body, before what raises it. `src/health/pacer.c`,
   `tests/test_pacer.c`.
 
+Tension pneumothorax:
+
+- Simon Leigh-Smith and Tim Harris, "Tension pneumothorax—time for a
+  re-think?", *Emergency Medicine Journal* 22(1):8–16, 2005.
+  <https://doi.org/10.1136/emj.2003.010421>. In patients breathing on
+  their own, respiratory distress, fast breathing and falling oxygen
+  come first and hypotension late, as a pre-terminal sign. Why the
+  pressure builds from breathing here and the shock comes last.
+  `src/health/health.c`, `tests/test_tension.c`.
+- Ahmad et al., "Meta-analysis of the optimal needle length and
+  decompression site for tension pneumothorax and consensus
+  recommendations on current ATLS and ETC guidelines", *World Journal of
+  Emergency Surgery* 2025. <https://doi.org/10.1186/s13017-025-00613-7>.
+  Only the abstract was read, and the full author list was not available
+  to this project. Radiological data from 24 studies (8,046 patients)
+  put needle failure to reach the pleural space at about 33%, falling
+  with a longer needle: the miss chance of a decompression, higher for a
+  bigger body. `src/health/health.c`, `tests/test_tension.c`.
+
 ### Body: the skeleton
 
 - Paolo de Leva, "Adjustments to Zatsiorsky-Seluyanov's segment inertia
