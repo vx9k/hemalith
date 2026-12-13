@@ -116,6 +116,9 @@ static void test_each_kind_persists(void)
         else if (!strcmp(k->name, "kidney-failure")) ok = h->organ[ORG_KIDNEYS] < 0.3f;
         else if (!strcmp(k->name, "gut-damage")) ok = h->organ[ORG_GUT] < 0.5f;
         else if (!strcmp(k->name, "wpw")) ok = h->base.accessory == 1;
+        else if (!strcmp(k->name, "shock-ac"))
+            ok = h->part[BP_LARM].pain_spike > 1.0f && h->part[BP_LLEG].pain_spike > 1.0f;
+        else if (!strcmp(k->name, "lightning")) ok = h->resp_stun > 0.0f && !h->breathing;
         else ok = 0; /* an entry was added without teaching this test about it */
         CHECK(ok);
         mem_free(h);

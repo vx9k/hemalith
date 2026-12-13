@@ -27,6 +27,19 @@ no transfusion. A dying player (unresponsive, with the heart stopped or
 the brain failing) can hold Space for five seconds to give up; nothing
 forces it.
 
+An electric shock (`health_electrocute`, #189) passes a current through
+a path of the body: the impedance of the skin and tissue (a body's own
+draw), the share of it through the heart by path, a chance of VF from a
+threshold fitted to open literature when the shock spans the beat's
+vulnerable moment, tetany of the grip and the chest above the let-go
+current, and Joule burns at each contact through the usual burn
+integral. A lightning-class impulse instead stops the heart in asystole
+that restarts by itself within a minute and holds breathing off for
+minutes, so that apnoea without help ends in a hypoxic arrest. IEC
+60479-1 itself was not available: the numbers approximate its curves
+from open papers (`CREDITS.md`). Still open: the muscle damage along
+the current's path, which waits for the muscles' energy model (B3).
+
 Creative and spectator freeze the body as it was: no step, no falls,
 no creatures hunting it, until a mode with a body resumes it where it
 stood. Adrenaline speeds the heart only into the headroom left below
@@ -81,6 +94,8 @@ what takes hours or days in life, so that it happens within a session
 | Organ recovery | survival | |
 | Morphine, alcohol, painkillers, antibiotics | survival | absorbed and cleared over hours |
 | Day and sun | survival | a day is an hour |
+| An electric shock's current, its jolt, tetany and the arrest it starts | real | milliseconds to seconds, felt as it happens |
+| Burns from a current at the contacts, and their later progression | real for the heating (a second or two); survival for what follows | the skin heats in the shock itself; the burn then deepens and heals as any other |
 | Fire fuel, the heat field, melting, freezing, catching fire | survival | `thermo.c` steps the world's heat in survival-clock seconds |
 
 Before #125 the clock ran at 72× (a 20-minute day), and the

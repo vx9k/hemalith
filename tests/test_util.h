@@ -157,5 +157,6 @@ void test_itemmodel_all(void);
 void test_circulation_all(void);
 void test_conduction_all(void);
 void test_autonomic_all(void);
+void test_shock_all(void);
 
 #endif
