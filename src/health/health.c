@@ -69,6 +69,8 @@
 #define WIDMARK (0.68f * 75.0f)
 #define ALC_ELIM 0.15f
 #define NALOXONE_H 1.0f /* shorter than morphine lasts: it can wear off first */
+#define MG_NORMAL 0.85f /* mmol/L of magnesium in the plasma */
+#define MG_GIVEN_H 8.0f /* game hours a 2 g injection steadies the heart */
 /* A vasovagal spell: ~20 s of warning (pallor, sweat, nausea, greying),
  * then the faint if the head stays up. Falling flat brings the blood back
  * to the brain, so the reflex fades within seconds of fainting. */
@@ -322,6 +324,7 @@ void health_init(health *h, uint32_t seed)
     h->vrng = hash32(h->rng ^ 0xA5A5A5A5u);
     h->vte_due = due_after(hash32(seed ^ 0x7E1A0C10u));
     h->ad_due = due_after(hash32(seed ^ 0xA0127A00u));
+    h->tdp_due = due_after(hash32(seed ^ 0x7D9C0A00u));
     h->base.hr_rest = HR_REST;
     h->base.map_set = MAP_SET;
     h->base.pain_gain = h->base.clot_gain = h->base.metab_gain = 1.0f;
@@ -374,6 +377,7 @@ void health_init(health *h, uint32_t seed)
     h->vaso = 0.2f;
     h->air_temp = 20.0f;
     h->potassium = 4.2f;
+    h->magnesium = MG_NORMAL;
 
     h->brain_o2 = 1.0f;
     h->icp = 10.0f;
@@ -1096,6 +1100,21 @@ static int treat_drug(health *h, inventory *inv, int what, char *msg, size_t msg
                  (double)total);
         return 1;
     }
+    if (what == TREAT_MAGNESIUM) {
+        if (!inv_take(inv, I_MAGNESIUM, 1)) {
+            snprintf(msg, msg_size, "No magnesium");
+            return 0;
+        }
+        /* 2 g over a few minutes lifts the plasma level by about a third
+         * and calms the after-depolarisations that start torsades, even at
+         * a normal level. */
+        h->magnesium = maxf(h->magnesium, MG_NORMAL) + 0.35f;
+        h->mg_given = MG_GIVEN_H;
+        snprintf(msg, msg_size,
+                 h->tdp ? "Magnesium in: the twisting rhythm should settle"
+                        : "Magnesium in: steadies the heart for hours");
+        return 1;
+    }
     if (what == TREAT_NALOXONE) {
         if (!inv_take(inv, I_NALOXONE, 1)) {
             snprintf(msg, msg_size, "No naloxone");
@@ -1646,6 +1665,7 @@ int health_treat(health *h, inventory *inv, int part, int what, int water_nearby
     case TREAT_SHOCK: return treat_shock(h, msg, msg_size);
     case TREAT_MORPHINE:
     case TREAT_NALOXONE:
+    case TREAT_MAGNESIUM:
     case TREAT_SPIRITS: return treat_drug(h, inv, what, msg, msg_size);
     case TREAT_DEFIB_UP:
     case TREAT_DEFIB_DOWN:
@@ -1751,6 +1771,9 @@ static void write_samples(health *h, const health_env *e, double dt, const float
                                 wide || c->prev_ectopic || c->prev_paced || (c->prev_pre && fast_atria), st);
             double ta = ts >= c->t_atria ? c->t_atria : h->atria_prev;
             if (ta >= 0.0 && cond_atria_on(r) > 0.0f) ecg += ecg_p((float)(ts - ta));
+            /* Torsades: the complexes swell and shrink and flip about the
+             * baseline every second or two, twisting on their points. */
+            if (h->tdp) ecg *= 1.3f * cosf(2.6f * s);
             /* Flutter's sawtooth: each wave a slow fall and a sharp return. */
             if (r == RHYTHM_FLUTTER && c->t_atria >= 0.0) {
                 double ph = fmod(ts - c->t_atria, COND_FLUTTER_CYCLE) / COND_FLUTTER_CYCLE;
@@ -2584,6 +2607,7 @@ static void step_parts(health *h, const health_env *e, double dt, float gh, int 
         if (h->hepatotox > 0.1f && h->organ[ORG_LIVER] > 0.9f && h->stomach_kcal > 50.0f) {
             h->stomach_kcal *= 0.3f;
             h->stomach_water *= 0.3f;
+            h->potassium = maxf(1.5f, h->potassium - 0.15f); /* lost in it, and to the kidneys after */
             health_log(h, "Nauseous: you vomit");
         }
         h->organ[ORG_LIVER] = maxf(0.0f, h->organ[ORG_LIVER] - d);
@@ -3375,6 +3399,7 @@ static void step_drugs(health *h, float fdt, float gh, int awake, int lying)
     h->stomach_kcal *= 0.3f;
     h->stomach_water *= 0.3f;
     h->alcohol_gut *= 0.3f;
+    h->potassium = maxf(1.5f, h->potassium - 0.15f);
     if (awake) {
         health_log(h, "You vomit");
         return;
@@ -3532,6 +3557,71 @@ void health_arm_bp(const health *h, int arm, float *sys, float *dia)
     *dia = h->dbp * (0.5f + 0.5f * f);
 }
 
+/* Low potassium and low magnesium slow the currents that end the action
+ * potential, so it, and the QT, lengthen (for potassium, Yang and Roden 1996,
+ * CREDITS.md; the sizes are tuned). */
+static float qt_stretch(const health *h)
+{
+    return 1.0f + 0.35f * ramp(h->potassium, 3.5f, 2.3f) + 0.15f * ramp(h->magnesium, 0.7f, 0.35f);
+}
+
+float health_qtc(const health *h)
+{
+    const float rr = 60.0f / maxf(h->hr, 30.0f);
+    return (h->cond.apd + 0.08f) / sqrtf(rr); /* Bazett */
+}
+
+/* Diarrhoea, vomiting (above) and drink waste potassium and magnesium;
+ * meals bring them back, and the kidneys clear an injection's extra. */
+static void step_salts(health *h, float gh)
+{
+    if (h->gut_upset > 0.0f) {
+        h->potassium -= 0.05f * gh;
+        h->magnesium -= 0.008f * gh;
+    }
+    h->magnesium -= 0.004f * h->bac * gh;
+    const float fed = h->stomach_kcal > 10.0f ? 0.1f : 0.005f;
+    if (h->potassium < 4.2f) h->potassium += (4.2f - h->potassium) * minf(1.0f, fed * gh);
+    if (h->magnesium < MG_NORMAL) h->magnesium += (MG_NORMAL - h->magnesium) * minf(1.0f, 0.5f * fed * gh);
+    else h->magnesium -= (h->magnesium - MG_NORMAL) * minf(1.0f, 0.15f * gh);
+    h->potassium = maxf(1.5f, h->potassium);
+    h->magnesium = maxf(0.2f, h->magnesium);
+    h->mg_given = maxf(0.0f, h->mg_given - gh);
+}
+
+/* A QT past half a second lets an after-depolarisation fire during the
+ * long repolarisation: torsades de pointes, a fast polymorphic VT whose
+ * axis twists. It often stops by itself within seconds (a faint) or
+ * decays into VF; magnesium stops it and keeps it away. */
+static void step_tdp(health *h, float fdt, int airway)
+{
+    if (h->tdp && h->rhythm != RHYTHM_PVT) h->tdp = 0;
+    const float mg = h->mg_given > 0.0f ? 1.0f : 0.0f;
+    if (h->tdp) {
+        const float u = frand(h);
+        if (u < fdt * (1.0f + 4.0f * mg) / 12.0f) {
+            h->tdp = 0;
+            h->rhythm = RHYTHM_SINUS;
+            h->hr = HR_REST;
+            health_rosc(h);
+            health_log(h, "The twisting rhythm stopped by itself");
+        } else if (u > 1.0f - fdt / 90.0f) {
+            h->tdp = 0;
+            h->rhythm = RHYTHM_VF;
+            h->vf_coarse = 1.0f;
+            health_log(h, "Torsades decayed into fibrillation");
+        }
+        return;
+    }
+    if (h->dead || !health_rhythm_perfusing(h->rhythm)) return;
+    const float r = ramp(health_qtc(h), 0.5f, 0.65f);
+    if (onset_due(h, &h->tdp_risk, &h->tdp_due, 0.004f * r * r * (1.0f - 0.9f * mg) * fdt)) {
+        stop_heart(h, RHYTHM_PVT, airway);
+        h->tdp = 1;
+        health_log(h, "Torsades de pointes: the heart twists into a racing, pulseless rhythm");
+    }
+}
+
 static void step_infarct(health *h, float fdt)
 {
     if (h->mi_artery == MI_NONE) return;
@@ -3555,7 +3645,8 @@ int health_ecg12(const health *h, ecg12_beat *out)
     const int r = h->rhythm;
     if (h->dead || r == RHYTHM_VF || r == RHYTHM_ASYSTOLE) return 0;
     health_st_leads(h, out->st);
-    out->qt = fclamp(h->cond.apd + 0.08f, 0.25f, 0.6f);
+    out->qt = fclamp(h->cond.apd + 0.08f, 0.25f, 0.65f);
+    out->qtc = health_qtc(h);
     out->wide = r == RHYTHM_VT || r == RHYTHM_PVT || r == RHYTHM_AVB3 || r == RHYTHM_MOBITZ2 || h->cond.last_ectopic ||
                 h->cond.paced;
     out->no_p = r == RHYTHM_AF || r == RHYTHM_FLUTTER || r == RHYTHM_VT || r == RHYTHM_PVT || r == RHYTHM_SVT;
@@ -4106,8 +4197,14 @@ void health_step(health *h, const health_env *e, double dt)
     /* Sympathetic tone and adrenaline shorten the action potential and so
      * the contraction (lusitropy), which is what leaves a racing heart time
      * to fill. */
-    conduction_input ki = {
-        sa, ao.av_delay, irr, h->rhythm, h->base.accessory, 1.0f - 0.16f * fminf(1.0f, h->symp + 0.5f * beta), 0.0f, 0};
+    conduction_input ki = {sa,
+                           ao.av_delay,
+                           irr,
+                           h->rhythm,
+                           h->base.accessory,
+                           (1.0f - 0.16f * fminf(1.0f, h->symp + 0.5f * beta)) * qt_stretch(h),
+                           0.0f,
+                           0};
     pace_input(h, &ki);
     double ta_old = h->cond.t_atria, pace_old = h->cond.last_pace;
     /* The heart's timing draws on a stream of its own: nothing else that
@@ -4374,6 +4471,7 @@ void health_step(health *h, const health_env *e, double dt)
     step_infarct(h, (float)dt);
     step_rv(h, (float)dt);
     step_aorta(h, (float)dt);
+    step_tdp(h, (float)dt, e->airway);
     step_troponin(h, (float)dt);
 
     step_brain(h, cao2_rel, dehyd, dt);
@@ -4383,6 +4481,7 @@ void health_step(health *h, const health_env *e, double dt)
     /* ---- slow processes on the survival clock: infection and healing */
     step_wounds(h, e, gh, dehyd);
     step_vte(h, gh, dehyd, walking(e, awake, lying));
+    step_salts(h, gh);
     step_parts(h, e, dt, gh, awake);
 
     organ_recover(h, dehyd, gh);
@@ -4592,6 +4691,7 @@ const health_debug_kind HEALTH_DEBUG_KINDS[HEALTH_DEBUG_COUNT] = {
     {"dvt", "Clot in a leg's deep veins", HDBG_SYSTEMIC, BP_LLEG, -1},
     {"dissection", "Torn aorta (type A)", HDBG_SYSTEMIC, BP_CHEST, -1},
     {"dissection-b", "Torn aorta (type B)", HDBG_SYSTEMIC, BP_CHEST, -1},
+    {"long-qt", "Low potassium, magnesium (long QT)", HDBG_SYSTEMIC, BP_HEAD, ORG_KIDNEYS}, /* Heart's page is full */
 };
 
 int health_debug_find(const char *name)
@@ -4734,6 +4834,13 @@ void health_injure(health *h, int kind, int part)
         h->dvt = maxf(h->dvt, 0.6f);
         h->dvt_leg = BP_LLEG;
         health_log(h, "Debug: clot in the left leg's deep veins");
+        break;
+    case 55: /* long-qt: a few days of diarrhoea and drink; torsades follows in a minute or so */
+        h->potassium = minf(h->potassium, 2.5f);
+        h->magnesium = minf(h->magnesium, 0.35f);
+        h->tdp_risk = 0.0f;
+        h->tdp_due = 0.02f;
+        health_log(h, "Debug: low potassium and magnesium");
         break;
     case 53: /* dissection: type A, its flap across the right arm's artery */
     case 54: /* dissection-b: type B, across the left's */
@@ -5003,6 +5110,9 @@ int health_organ_status(const health *h, int organ, char *buf, size_t n)
         } else if (h->rhythm == RHYTHM_ASYSTOLE) {
             s = "STOPPED";
             sev = 3;
+        } else if (h->tdp) {
+            s = "TORSADES";
+            sev = 3;
         } else if (h->rhythm == RHYTHM_PVT) {
             s = "PULSELESS VT";
             sev = 3;
@@ -5038,6 +5148,9 @@ int health_organ_status(const health *h, int organ, char *buf, size_t n)
             sev = sev > 2 ? sev : 2;
         } else if (h->potassium > 6.0f) {
             s = "high potassium";
+            sev = sev > 2 ? sev : 2;
+        } else if (health_qtc(h) > 0.5f) {
+            s = "long QT";
             sev = sev > 2 ? sev : 2;
         } else if (h->strain > 4.0f) {
             s = "strained";
@@ -5205,6 +5318,11 @@ static const wire_field HEALTH_FIELDS[] = {
     H(reperfused),
     H(myoglobin),
     H(potassium),
+    H(magnesium),
+    H(mg_given),
+    WIRE_I32R(health, tdp, 0, 1),
+    H(tdp_risk),
+    H(tdp_due),
     H(brain_o2),
     H(ich),
     H(ich_rate),

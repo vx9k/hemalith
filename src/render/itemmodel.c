@@ -553,7 +553,8 @@ int itemmodel_build(item_id id, item_model *m)
         case I_GUNPOWDER: heap(m, 0x3A3A3Eu); break;
         case I_CARTRIDGE: cartridge(m); break;
         case I_RIFLE: rifle(m); break;
-        case I_ADRENALINE: injector(m); break;
+        case I_ADRENALINE:
+        case I_MAGNESIUM: injector(m); break;
         case I_MORPHINE: bottle(m, &MORPHINE); break;
         case I_NALOXONE: spray(m); break;
         case I_SPIRITS: bottle(m, &SPIRITS); break;

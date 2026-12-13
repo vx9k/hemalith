@@ -17,6 +17,7 @@ void inv_starting_kit(inventory *inv)
     inv_add(inv, I_ADRENALINE, 1);
     inv_add(inv, I_MORPHINE, 2);
     inv_add(inv, I_NALOXONE, 1);
+    inv_add(inv, I_MAGNESIUM, 1);
     /* The kit lives in the backpack; the hand starts empty. Stacks past the
      * ninth are already there, so each one moves to the first free slot. */
     int to = INV_HOTBAR;

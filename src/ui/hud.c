@@ -233,6 +233,7 @@ static void alerts_vital(const health *h, alert_list *l)
     else if (h->rhythm == RHYTHM_SVT) add_alert(l, KEY, 2, "Racing heart (SVT): hold B to bear down");
     if (h->ptx_tension > 5.0f) add_alert(l, KEY, 3, "Air trapped in the chest: V vents it (panel)");
     if (h->cv.p_peri > 5.0f) add_alert(l, KEY, 3, "Blood around the heart: V on the belly drains it (panel)");
+    if (h->tdp) add_alert(l, KEY, 3, "Torsades: W gives magnesium, or shock");
     if (h->pe > 0.3f) add_alert(l, KEY, 3, "Clot in the lungs: rest, it dissolves over days");
     if (h->ad_type != AD_NONE && !h->ad_burst)
         add_alert(l, KEY, 3, "Torn aorta: rest and ease the pain to keep the pressure down");
@@ -820,6 +821,7 @@ static const struct {
      "heart. Where there is nothing to let out it does harm.",
      TREAT_DECOMPRESS},
     {"Vest", "G", "Defibrillator vest on or off. Its AED shocks fibrillation by itself.", TREAT_VEST},
+    {"Magnesium", "W", "Stops torsades; steadies a long QT for hours.", TREAT_MAGNESIUM},
 };
 
 /* ---------------------------------------------------------- the device */
@@ -1154,8 +1156,8 @@ static void ecg12_print(ui *u, const health *h, const hud_state *s, float x, flo
         ui_rect(u, x, y + (float)i * 4.0f, w, 1, i % 5 ? ui_rgba(242, 205, 205, 255) : ui_rgba(228, 150, 150, 255));
     const uint32_t ink = ui_rgba(30, 30, 40, 255);
     char buf[96] = {0};
-    snprintf(buf, sizeof buf, "12-LEAD   HR %.0f   Troponin T %.0f ng/L (normal under 14)", (double)s->ecg12_hr,
-             (double)s->ecg12_trop);
+    snprintf(buf, sizeof buf, "12-LEAD  HR %.0f  QTc %.0f ms  Troponin T %.0f ng/L (normal under 14)",
+             (double)s->ecg12_hr, (double)(s->ecg12_beat.qtc * 1000.0f), (double)s->ecg12_trop);
     ui_rect(u, x, y, w, 23, ui_rgba(250, 236, 236, 230));
     ui_text(u, x + 4, y + 3, 1, ink, buf);
     ecg12_reading(&s->ecg12_beat, s->ecg12_ok, buf, sizeof buf);
@@ -1318,21 +1320,22 @@ static void panel(ui *u, const health *h, hud_state *s)
     struct {
         const char *name;
         item_id id;
-    } sup[12] = {
+    } sup[13] = {
         {"Bandages", I_BANDAGE},       {"Splints", I_SPLINT},
         {"Antiseptic", I_ANTISEPTIC},  {"Plant fibre", I_FIBRE},
         {"Sticks", I_STICK},           {"Painkillers", I_PAINKILLER},
         {"Apples", I_APPLE},           {"Water bucket", I_WATER_BUCKET},
         {"Antibiotics", I_ANTIBIOTIC}, {"Morphine", I_MORPHINE},
         {"Naloxone", I_NALOXONE},      {"Spirits", I_SPIRITS},
+        {"Magnesium", I_MAGNESIUM},
     };
-    for (int i = 0; i < 12; i++) {
+    for (int i = 0; i < 13; i++) {
         const int col = i % 4, row = i / 4;
         int n = s->inv ? inv_count(s->inv, sup[i].id) : 0;
         ui_textf(u, c1 + (float)col * (bw2 / 4), by + 11 + (float)row * 10, 1, n ? C_TEXT : C_DIM, "%s %d", sup[i].name,
                  n);
     }
-    const float ey = by + 45;
+    const float ey = by + 53;
     ui_text(u, c1, ey, 1, C_HEAD, "EVENTS");
     for (int i = 0, n = 0; i < HEALTH_LOG && n < 3; i++) { /* the newest three */
         if (!h->log[i][0]) continue;
