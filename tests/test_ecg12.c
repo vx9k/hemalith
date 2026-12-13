@@ -203,6 +203,105 @@ static void test_printout(void)
     mem_free(h);
 }
 
+/* Each lead's normal QRS points the way the heart's axis (about +60°)
+ * projects on it: up in I, II, aVF and V4-V6, down in aVR and V1; a
+ * normal T follows its QRS. */
+static void test_axis(void)
+{
+    static const int UP[] = {LEAD_I, LEAD_II, LEAD_AVF, LEAD_V4, LEAD_V5, LEAD_V6};
+    static const int DOWN[] = {LEAD_AVR, LEAD_V1};
+    ecg12_beat b = {.qt = 0.38f};
+    const float tt = 0.2f + 0.38f - 0.08f;
+    float lo = 0.0f, hi = 0.0f;
+    for (size_t i = 0; i < sizeof UP / sizeof UP[0]; i++) {
+        span(&b, UP[i], 0.18f, 0.3f, &lo, &hi);
+        CHECK(hi > -lo && hi > 0.3f);
+        CHECK(ecg12_sample(&b, UP[i], tt) > 0.05f);
+    }
+    for (size_t i = 0; i < sizeof DOWN / sizeof DOWN[0]; i++) {
+        span(&b, DOWN[i], 0.18f, 0.3f, &lo, &hi);
+        CHECK(-lo > hi);
+    }
+    CHECK(ecg12_sample(&b, LEAD_AVR, tt) < 0.0f);
+    /* The baseline before the P wave and after the T wave is flat. */
+    for (int l = 0; l < LEAD_COUNT; l++) {
+        CHECK(fabsf(ecg12_sample(&b, l, 0.0f)) < 0.01f);
+        CHECK(fabsf(ecg12_sample(&b, l, ECG12_BEAT_S - 0.01f)) < 0.01f);
+    }
+    /* A shorter QT brings the T wave in sooner. */
+    ecg12_beat s = b;
+    s.qt = 0.28f;
+    CHECK(peak_t(&s, LEAD_V4, 0.3f, 0.7f) < peak_t(&b, LEAD_V4, 0.3f, 0.7f) - 0.05f);
+}
+
+/* A wide beat's T points against its QRS. */
+static void test_wide_t(void)
+{
+    ecg12_beat b = {.qt = 0.38f, .wide = 1};
+    float lo = 0.0f, hi = 0.0f;
+    span(&b, LEAD_V5, 0.18f, 0.32f, &lo, &hi);
+    CHECK(hi > -lo);
+    span(&b, LEAD_V5, 0.4f, 0.62f, &lo, &hi);
+    CHECK(-lo > hi);
+}
+
+/* A heart starved everywhere (no clot) lowers ST in most leads and lifts
+ * aVR, which the machine reads as ischaemia, not an infarct. */
+static void test_diffuse(void)
+{
+    health *h = new_body(74);
+    ecg12_beat b = {0};
+    h->ischemia = 2.5f;
+    CHECK(health_ecg12(h, &b) == 1);
+    CHECK(b.st[LEAD_AVR] > 0.1f && b.st[LEAD_V5] < -0.1f && b.st[LEAD_II] < -0.1f);
+    CHECK(reads(&b, 1, "ST depression") && !reads(&b, 1, "ACUTE"));
+    /* No P wave in atrial fibrillation; a narrow QRS still. */
+    h->ischemia = 0.0f;
+    h->rhythm = RHYTHM_AF;
+    CHECK(health_ecg12(h, &b) == 1 && b.no_p && !b.wide);
+    /* A paced beat is wide. */
+    h->rhythm = RHYTHM_SINUS;
+    h->cond.paced = 1;
+    CHECK(health_ecg12(h, &b) == 1 && b.wide && !b.no_p);
+    h->cond.paced = 0;
+    h->dead = 1;
+    CHECK(health_ecg12(h, &b) == 0);
+    mem_free(h);
+}
+
+/* Troponin in the blood clears over days once the damage stops, and it
+ * travels with the body to other players. */
+static void test_trop_clears(void)
+{
+    health *h = new_body(75), *g = new_body(76);
+    health_env e = calm_env();
+    h->troponin = 1000.0f;
+    h->trop_injury = h->scar + (1.0f - h->organ[ORG_HEART]);
+    live(h, &e, 600.0);
+    CHECK(h->troponin < 1000.0f && h->troponin > 900.0f);
+    uint8_t *buf = mem_alloc(HEALTH_NET_MAX);
+    const size_t n = health_encode(h, buf, HEALTH_NET_MAX);
+    CHECK(n > 0 && health_decode(g, buf, n) == 0 && g->troponin == h->troponin);
+    mem_free(buf);
+    mem_free(h);
+    mem_free(g);
+}
+
+/* Two bodies with the same seed print the same troponin to the bit. */
+static void test_trop_replay(void)
+{
+    health_env e = calm_env();
+    health *a = new_body(77), *b = new_body(77);
+    health_heart_attack(a, MI_LAD);
+    health_heart_attack(b, MI_LAD);
+    a->mi_min = b->mi_min = 60.0f;
+    live(a, &e, 300.0);
+    live(b, &e, 300.0);
+    CHECK(a->troponin > 0.0f && a->troponin == b->troponin && a->trop_lymph == b->trop_lymph);
+    mem_free(a);
+    mem_free(b);
+}
+
 void test_ecg12_all(void)
 {
     TEST_PART(test_normal);
@@ -211,4 +310,9 @@ void test_ecg12_all(void)
     TEST_PART(test_body);
     TEST_PART(test_troponin);
     TEST_PART(test_printout);
+    TEST_PART(test_axis);
+    TEST_PART(test_wide_t);
+    TEST_PART(test_diffuse);
+    TEST_PART(test_trop_clears);
+    TEST_PART(test_trop_replay);
 }

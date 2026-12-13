@@ -2845,7 +2845,7 @@ static const test_suite SUITES[] = {
     SPLIT(test_tension_all, 7),
     SPLIT(test_tamponade_all, 7),
     SPLIT(test_infarct_all, 10),
-    SPLIT(test_ecg12_all, 6),
+    SPLIT(test_ecg12_all, 11),
     SPLIT(test_posture_all, 5),
     SPLIT(test_npc_all, 4),
     SPLIT(test_muscle_all, 5),
