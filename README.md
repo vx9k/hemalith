@@ -249,6 +249,11 @@ faint: a cold sweat, ringing ears and greying vision for a few seconds,
 then the pulse and blood pressure drop together and you go down.
 Crouching (Shift) as soon as you feel it keeps the head near the heart
 and heads it off; once down, you come round within seconds.
+Getting up from lying or sitting drops the pressure for a few seconds.
+Healthy, you barely notice; hot, or short of blood, the view greys and
+narrows as the brain runs short, and in the first minute on your feet
+that can tip into the same faint. Down flat, you come round in ten to
+twenty seconds, once the reflex lets go.
 
 **Menus**: mouse, or arrows and Enter; ←/→ change a setting; Esc goes back.
 
