@@ -751,6 +751,19 @@ static void test_bench_body(void)
     CHECK(a->bleed_ext > 100.0f);
     CHECK(a->blood < health_blood_normal(a) - 0.05f);
     CHECK(a->hr == b->hr && a->map == b->map && a->blood == b->blood && a->temp == b->temp);
+    /* --bench reuses one body for its five runs: setting it up again must
+     * start each run where the first started, whatever the last left. */
+    health_bench_body(a, &ea, 7u);
+    health_bench_body(b, &eb, 7u);
+    live(a, &ea, 2.0);
+    health_bench_body(a, &ea, 7u);
+    live(a, &ea, 5.0);
+    live(b, &eb, 5.0);
+    CHECK(a->hr == b->hr && a->map == b->map && a->blood == b->blood && a->t == b->t);
+    /* Another seed draws another body, under the same workload. */
+    health_bench_body(b, &eb, 8u);
+    CHECK(b->base.mass != a->base.mass);
+    CHECK(b->rhythm == RHYTHM_AF && b->wound_count == 1 && b->wounds[0].arterial);
     mem_free(a);
     mem_free(b);
 }
