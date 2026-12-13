@@ -212,6 +212,66 @@ The sound overhaul adds the next entries
   coming back over a longer time lying down: the muscle pump's pool.
   `src/health/health.c`.
 
+IEC 60479-1 (effects of current on human beings) was not available to
+this project. The entries below are open-literature approximations of its
+curves and tables, not its values.
+
+- Charles F. Dalziel and Wen R. Lee, "Reevaluation of lethal electric
+  currents", *IEEE Transactions on Industry and General Applications*
+  IGA-4(5):467–476, 1968. <https://doi.org/10.1109/TIGA.1968.4180929>,
+  and Charles F. Dalziel, "Electric shock hazard", *IEEE Spectrum*
+  9(2):41–50, 1972. The heart current that fibrillates 0.5% of subjects
+  is k/√t for shocks of about 8 ms to 5 s, k = 0.116 A·√s at 50 kg and
+  0.157 at 70 kg (the constants as the maintainers cite them; the papers
+  themselves were not read here, only Fish and Geddes' report of the
+  1/√t law and its ~50 mA at long durations), and the let-go currents (means 16 mA for men, 10.5 for
+  women, 76 mA direct current for men) as Fish and Geddes quote them.
+  The 50% line is this model's own spread, not Dalziel's.
+  `src/health/shock.c`, `tests/test_shock.c`.
+- Raymond M. Fish and Leslie A. Geddes, "Conduction of electrical current
+  to and through the human body: a review", *Eplasty* 9:e44, 2009.
+  <https://pmc.ncbi.nlm.nih.gov/articles/PMC2763825/>. About 300 ohm of
+  internal body resistance and 1–100 kohm of skin per contact, skin
+  breakdown from 500 V, 300–400 ohm in water; 6 to 24 mA let-go range
+  (less than 6 mA for most adults, 22 mA for over 99% to be held); chest
+  muscles locked above 18 mA (Dalziel); direct current needing 150 mA
+  against 50 mA for shocks over 2 s and the same under 0.2 s (Bernstein
+  1989, as quoted there); a shock longer than one cardiac cycle always
+  reaching the vulnerable period; 2 A for cardiac standstill (NIOSH).
+  `src/health/shock.c`, `src/health/health.c`, `tests/test_shock.c`.
+- Pia Schneeweiss, Dorin Panescu, Dominik Stunder, Mark W. Kroll,
+  Christopher J. Andrews and Tobias Theiler, "Computational models for
+  contact current dosimetry at frequencies below 1 MHz", *Medical &
+  Biological Engineering & Computing* 59(1):107–119, 2021.
+  <https://doi.org/10.1007/s11517-020-02284-9>. Reproduces IEC 60479-1's
+  heart-current factors (left hand to feet 1, right hand to feet 0.8,
+  hand to hand 0.4, foot to foot 0.04, chest to hands 1.5 and 1.3, back
+  to hands 0.7 and 0.3), their own near-1 factors for every lengthwise
+  path, and the skin's conductivity at 25 to 220 V (skin intact up to
+  220 V). `src/health/shock.c`, `tests/test_shock.c`.
+- Mark W. Kroll, Richard M. Luceri, Igor R. Efimov and Hugh Calkins,
+  "The electrophysiology of electrocution", *Heart Rhythm O2*
+  4(7):457–462, 2023. <https://doi.org/10.1016/j.hroo.2023.06.004>.
+  Man-made currents, direct current included, fibrillate rather than
+  stop the heart; only a lightning discharge gives temporary asystole
+  and respiratory arrest, the heart restarting by itself, and a
+  persistent apnoea going on to hypoxic asystole or PEA. Only an
+  impulse stops the heart here. `src/health/health.c`.
+- Mary Ann Cooper, "Emergent care of lightning and electrical injuries",
+  *Seminars in Neurology* 15(3):268–278, 1995.
+  <https://doi.org/10.1055/s-2008-1041032>, read as summarised in
+  Tiffany Powell, Anthony Charnigo and Jessica Yee, "Lightning strike",
+  *Journal of Education and Teaching in Emergency Medicine*
+  (S78–S106), 2022 <https://doi.org/10.21980/j8sd2m>, and in Carsten A.
+  Pfortmueller et al., "Injuries, sequelae, and treatment of
+  lightning-induced injuries: 10 years of experience at a Swiss trauma
+  center", *Emergency Medicine International* 167698, 2012
+  <https://doi.org/10.1155/2012/167698>. Initial asystole from the surge
+  with the heart restarting by its own automaticity; medullary paralysis
+  and apnoea, whose duration decides survival more than the asystole's;
+  burns at the entry and the exit. `src/health/health.c`,
+  `tests/test_shock.c`.
+
 ### Body: the skeleton
 
 - Paolo de Leva, "Adjustments to Zatsiorsky-Seluyanov's segment inertia
