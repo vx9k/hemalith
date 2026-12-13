@@ -79,7 +79,10 @@ enum {
  * none: it would burn a wooden bucket. */
 enum { I_OIL_BUCKET = I_MINERALS_END, I_BRINE_BUCKET, I_LIQUIDS_END };
 
-#define ITEM_END I_LIQUIDS_END
+/* Medicines added later, after the liquids so earlier ids hold. */
+enum { I_MAGNESIUM = I_LIQUIDS_END, I_MEDS_END };
+
+#define ITEM_END I_MEDS_END
 
 /* Tools and blades come in kinds and tiers; the item id is
  * I_TOOL_FIRST + kind * TIER_COUNT + tier. */

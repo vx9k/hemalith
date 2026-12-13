@@ -279,6 +279,7 @@ static void key_cb(SDL_Window *win, int key, int sc, int action, int mods)
         else if (key == SDL_SCANCODE_EQUALS) g_in.treat = TREAT_CPR_DEEPER;
         else if (key == SDL_SCANCODE_M) g_in.treat = TREAT_MORPHINE;
         else if (key == SDL_SCANCODE_O) g_in.treat = TREAT_NALOXONE;
+        else if (key == SDL_SCANCODE_W) g_in.treat = TREAT_MAGNESIUM;
         else if (key == SDL_SCANCODE_L) g_in.treat = TREAT_SPIRITS;
         else if (key == SDL_SCANCODE_Q) g_in.ecg12 = 1;
     } else if (key == SDL_SCANCODE_G) {

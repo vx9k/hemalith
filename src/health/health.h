@@ -145,6 +145,7 @@ typedef enum {
     TREAT_MORPHINE,       /* 10 mg of oral morphine */
     TREAT_NALOXONE,       /* naloxone nasal spray: blocks opioids for about an hour */
     TREAT_SPIRITS,        /* a drink of spirits (14 g of ethanol) */
+    TREAT_MAGNESIUM,      /* 2 g of magnesium sulphate into a vein */
     TREAT_DEFIB_UP,       /* the vest's knob one position clockwise */
     TREAT_DEFIB_DOWN,     /* and one back */
     TREAT_DEFIB_CHARGE,   /* manual: charge to the dial */
@@ -442,6 +443,11 @@ typedef struct health {
     float reperfused; /* kg of dead muscle whose contents are washing out */
     float myoglobin; /* g in the plasma */
     float potassium; /* mmol/L in the plasma */
+    float magnesium; /* mmol/L in the plasma */
+    float mg_given; /* game hours a magnesium injection still steadies the heart */
+    /* Torsades de pointes: the pulseless VT a long QT can twist into. */
+    int tdp;
+    float tdp_risk, tdp_due;
 
     /* Nervous system. */
     float brain_o2;                   /* 0..1 of normal cerebral oxygen delivery */
@@ -767,7 +773,7 @@ typedef struct {
 } health_debug_kind;
 
 extern const health_debug_kind HEALTH_DEBUG_KINDS[];
-#define HEALTH_DEBUG_COUNT 55
+#define HEALTH_DEBUG_COUNT 56
 
 /* The debug menu's targets: the seven body parts, then the six organs,
  * then the whole body. Each entry is listed under every target it fits:
@@ -875,6 +881,10 @@ void health_arm_bp(const health *h, int arm, float *sys, float *dia);
 /* A torn aorta's wall bursts now (it does on its own by chance; nothing
  * if it isn't torn or already burst). */
 void health_aorta_burst(health *h);
+
+/* s, the QT interval corrected for the heart rate (Bazett): past 0.5 the
+ * risk of torsades climbs. */
+float health_qtc(const health *h);
 /* mV the ST segment sits off the baseline in each of the twelve leads. */
 void health_st_leads(const health *h, float out[LEAD_COUNT]);
 /* The beat a twelve-lead ECG prints for this heart now. 0 (and a flat

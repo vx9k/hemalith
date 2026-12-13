@@ -302,6 +302,15 @@ static const item_def LIQUIDS[I_LIQUIDS_END - I_MINERALS_END] = {
      .density = 1250.0f},
 };
 
+/* Medicines added after the liquids, by I_MAGNESIUM onward. */
+static const item_def MEDS[I_MEDS_END - I_LIQUIDS_END] = {
+    {.name = "Magnesium",
+     .stack = 4,
+     .block = B_AIR,
+     .desc = "2 g into a vein (H, then W). Stops torsades and steadies a long QT.",
+     .density = 1100.0f},
+};
+
 item_id item_bucket(uint8_t liquid)
 {
     switch (liquid) {
@@ -348,6 +357,7 @@ const item_def *item_get(item_id id)
     if (id >= ITEM_FIRST && id < I_TOOL_FIRST) return &ITEMS[id - ITEM_FIRST];
     if (id >= I_TOOL_END && id < I_MINERALS_END) return &minerals[id - I_TOOL_END];
     if (id >= I_MINERALS_END && id < I_LIQUIDS_END) return &LIQUIDS[id - I_MINERALS_END];
+    if (id >= I_LIQUIDS_END && id < I_MEDS_END) return &MEDS[id - I_LIQUIDS_END];
     return &UNKNOWN;
 }
 

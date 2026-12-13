@@ -176,7 +176,7 @@ drop what you are holding.
 button or its key: B bandage, S splint, D disinfect, P painkiller, A
 antibiotics, C cool a burn, X reduce a dislocation, N adrenaline
 injector, J shock (the AED's override, or a manual charge), M morphine,
-O naloxone spray, L a drink of spirits, V a needle (chest: trapped air;
+O naloxone spray, W magnesium, L a drink of spirits, V a needle (chest: trapped air;
 belly: blood around the heart), and G to put the defibrillator
 vest on or take it off. Worn, the vest's monitor-defibrillator fills the
 panel's right-hand column: its screen shows the pads' ECG, pressure,
@@ -217,6 +217,14 @@ antiseptic runs out, or warm you up as a drink: alcohol opens the skin's
 vessels, so heat leaves faster in the cold; it dulls pain, sways and
 blurs the view, makes you vomit past ~2 g/L (and breathe it in if you are out
 cold), and days of heavy drinking halve the painkiller the liver takes.
+Diarrhoea, vomiting and drink waste potassium and magnesium, and meals
+win them back. Run low, they stretch the heart's QT interval (the
+twelve-lead prints the QTc and calls a long one). Past about half a
+second the heart can twist into torsades de pointes: a racing,
+pulseless VT that stops by itself within seconds (a faint) or decays
+into VF, and keeps coming back. A shock ends it. Magnesium (one in the
+starting kit, W in the panel) steadies the heart for hours, even before
+the salts recover.
 A sudden severe pain or a fresh rush of blood can set off a vasovagal
 faint: a cold sweat, ringing ears and greying vision for a few seconds,
 then the pulse and blood pressure drop together and you go down.

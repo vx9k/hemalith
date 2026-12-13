@@ -400,6 +400,16 @@ Myocardial infarction:
   crisis, how far the flap lowers an arm's pressure and where a burst
   goes are tuned. `src/health/aorta.c`, `src/health/health.c`,
   `tests/test_aorta.c`.
+- Low potassium as a cause of torsades de pointes, through the IKr
+  current that ends the action potential, follows Tianhua Yang and Dan
+  M. Roden, "Extracellular potassium modulation of drug block of IKr:
+  implications for torsade de pointes and reverse use-dependence",
+  *Circulation* 93(3):407–411, 1996.
+  <https://scilit.com/publications/908bedbb4d86e37a13ef84a3d7ab3e49>.
+  Magnesium's part, the QT stretch's size, the torsades hazard past a
+  QTc of 500 ms and its course are textbook values, tuned; magnesium as
+  the first treatment follows the resuscitation guidelines.
+  `src/health/health.c`, `tests/test_torsades.c`.
 
 ### Body: the skeleton
 

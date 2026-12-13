@@ -139,7 +139,27 @@ leak at its fullest, fatal within a minute), otherwise into the chest
 (1.5 L/min). Treatment that lowers the pressure waits for the drug
 engine. Until then, rest and painkillers are what the player has.
 
-Rare onsets (a leg clot, a tear) sum their hazard over time until it
+Potassium and magnesium fall with diarrhoea (0.05 and 0.008 mmol/L
+per game hour), vomiting (0.15 mmol/L of potassium each time) and drink
+(magnesium through the kidneys). A meal restores them over hours, and
+the kidneys clear an injection's extra magnesium. Low levels stretch
+the action potential (`qt_stretch`: up to +35% for potassium and +15%
+for magnesium). The QTc (Bazett) is about 400 ms at normal levels and
+about 540 ms at 2.5 and 0.35 mmol/L.
+
+Past 500 ms, torsades de pointes becomes possible: a summed hazard,
+quadratic in how far the QTc is past 500 ms. It is modelled as
+pulseless VT with a `tdp` flag, so the arrest, the AED and the shock
+need nothing new. The trace's complexes swell, shrink and flip about
+the baseline, and the heart's status reads TORSADES. An episode ends by
+itself at 1/12 per second, or decays to VF at 1/90 per second, and
+recurs while the QT stays long.
+
+Magnesium (2 g; `mg_given` lasts 8 game hours) cuts the onset hazard
+tenfold and makes an episode end five times faster. A body in arrest
+can't inject itself, so for the player it is prevention.
+
+Rare onsets (a leg clot, a tear, torsades) sum their hazard over time until it
 passes an exponential threshold drawn from the body's seed, rather
 than drawing every step. A body that never becomes at risk keeps
 exactly the random stream it had, so seeded tests and replays don't

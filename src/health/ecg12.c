@@ -74,6 +74,8 @@ void ecg12_reading(const ecg12_beat *b, int ok, char *buf, size_t n)
         snprintf(buf, n, "ST elevation, %s: ACUTE MI", walls);
     } else if (b->rv_strain >= 0.3f && !b->wide) {
         snprintf(buf, n, "S1 Q3 T3: right heart strain");
+    } else if (b->qtc >= 0.5f && !b->wide) {
+        snprintf(buf, n, "Long QT (QTc %.0f ms): risk of torsades", (double)(b->qtc * 1000.0f));
     } else if (q) {
         name_walls(q, walls, sizeof walls);
         snprintf(buf, n, "Q waves, %s: old infarct", walls);
