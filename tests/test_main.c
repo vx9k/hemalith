@@ -2841,6 +2841,7 @@ static void test_stack_scratch(void)
 static const test_suite SUITES[] = {
     SPLIT(test_cardio_all, 6),
     SPLIT(test_shock_all, 6),
+    SPLIT(test_pacer_all, 9),
     SPLIT(test_posture_all, 5),
     SPLIT(test_npc_all, 4),
     SPLIT(test_muscle_all, 5),
@@ -2851,7 +2852,7 @@ static const test_suite SUITES[] = {
     SPLIT(test_defib_all, 8),
     SPLIT(test_cpr_all, 8),
     SPLIT(test_death_all, 8),
-    SPLIT(test_save_body_all, 13),
+    SPLIT(test_save_body_all, 14),
     SPLIT(test_save_writer_all, 11),
     SUITE(test_health_infection),
     SPLIT(test_fear_all, 8),

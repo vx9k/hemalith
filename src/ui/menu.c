@@ -449,6 +449,7 @@ static void controls_screen(ctx *c)
         {"Tab / I", "Inventory and crafting"},
         {"H / G / J", "Health panel / vest / shock"},
         {"[ ] K Y", "Vest: turn the knob, charge, sync"},
+        {"; ' / , .", "Pacer: current / rate"},
         {"U / Z  - =", "Compressor: on / start; depth"},
         {"E / R", "Eat / drink"},
         {"B (hold)", "Bear down (Valsalva)"},

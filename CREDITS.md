@@ -280,6 +280,22 @@ curves and tables, not its values.
   burns at the entry and the exit. `src/health/health.c`,
   `tests/test_shock.c`.
 
+Transcutaneous pacing:
+
+- P. D. Chapman et al., "Efficacy and safety of transcutaneous
+  low-impedance cardiac pacing in human volunteers using conventional
+  polymeric defibrillation pads", *Annals of Emergency Medicine*
+  21(12):1451–1453, 1992. <https://pubmed.ncbi.nlm.nih.gov/1443840/>.
+  Only the abstract was read, and the full author list was not available
+  to this project. Thirty healthy volunteers captured at a mean of 80 mA
+  and rated the pain 3.2 on a five-point scale: the pain of a pulse near
+  capture. `src/health/pacer.c`, `tests/test_pacer.c`.
+- ZOLL Medical, "Pacing", a manufacturer's clinical page.
+  <https://www.zoll.com/en-au/about/medical-technology/pacing>. Capture
+  thresholds typically between 40 and 80 mA: the threshold of the mean
+  body, before what raises it. `src/health/pacer.c`,
+  `tests/test_pacer.c`.
+
 ### Body: the skeleton
 
 - Paolo de Leva, "Adjustments to Zatsiorsky-Seluyanov's segment inertia

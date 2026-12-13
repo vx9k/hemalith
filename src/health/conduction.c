@@ -34,6 +34,7 @@ void cond_init(conduction *k)
     k->pending_av = k->pending_ect = k->esc_ref = -1.0;
     k->next_af = k->next_own = -1.0;
     k->ap_free = -1.0;
+    k->pace_ref = k->last_pace = -1.0;
     k->rhythm = -1;
     k->sa_phase = 0.98f;
     k->apd = k->apd_prev = (float)APD_REST;
@@ -101,9 +102,12 @@ static int fire_vent(conduction *k, double t, int ectopic, int force, float scal
     k->apd = (float)(cond_apd(di, (double)k->cl_mem) * (double)scale);
     k->prev_ectopic = k->last_ectopic;
     k->prev_pre = k->preexcited;
+    k->prev_paced = k->paced;
     k->prev_vent = k->t_vent;
     k->t_vent = t;
     k->esc_ref = t;
+    k->pace_ref = t;
+    k->paced = 0;
     k->last_ectopic = ectopic;
     k->preexcited = 0;
     k->beats++;
@@ -171,6 +175,9 @@ int cond_step(conduction *k, const conduction_input *in, double t, double dt)
     double rate = fmax(1.0, (double)in->sa_rate), sa_rr = 60.0 / rate;
     double end = t + dt;
     if (k->esc_ref < 0.0) k->esc_ref = t;
+    /* A pacer switched on counts from the last beat it senses, or from now
+     * if there has been none. */
+    if (in->pace_rate > 0.0f && k->pace_ref < 0.0) k->pace_ref = t;
     if (r != k->rhythm) {
         k->rhythm = r;
         k->pending_av = -1.0;
@@ -207,8 +214,9 @@ int cond_step(conduction *k, const conduction_input *in, double t, double dt)
         int escapes = r == RHYTHM_SINUS || r == RHYTHM_AF || r == RHYTHM_AVB3 || r == RHYTHM_PEA || r == RHYTHM_AVB1 ||
                       r == RHYTHM_WENCK || r == RHYTHM_MOBITZ2 || r == RHYTHM_FLUTTER;
         double t_esc = escapes ? k->esc_ref + 60.0 / COND_ESCAPE_RATE : 1e300;
+        double t_pace = in->pace_rate > 0.0f ? k->pace_ref + 60.0 / (double)in->pace_rate : 1e300;
 
-        double te = fmin(fmin(fmin(t_sa, t_af), fmin(t_av, t_own)), fmin(t_ect, t_esc));
+        double te = fmin(fmin(fmin(t_sa, t_af), fmin(t_av, t_own)), fmin(fmin(t_ect, t_esc), t_pace));
         if (te >= end) break;
         te = fmax(te, now);
         if (sinus_node_runs(r)) k->sa_phase = (float)fmin(1.0, (double)k->sa_phase + (te - now) / sa_rr);
@@ -256,6 +264,17 @@ int cond_step(conduction *k, const conduction_input *in, double t, double dt)
             } else {
                 fired += fire_vent(k, te, 0, 1, scale);
                 k->next_own = te + 60.0 / (r == RHYTHM_PVT ? COND_PVT_RATE : COND_VT_RATE);
+            }
+        } else if (te == t_pace) {
+            /* A captured pulse is a beat begun in the ventricle, like an
+             * ectopic one, and like one it runs back into the AV node. */
+            k->last_pace = te;
+            k->pace_ref = te;
+            if (in->pace_capture && fire_vent(k, te, 0, 0, scale)) {
+                fired++;
+                k->paced = 1;
+                k->av_free = fmax(k->av_free, te + AV_REFRACTORY);
+                k->pending_av = -1.0;
             }
         } else if (te == t_ect) {
             k->pending_ect = -1.0;

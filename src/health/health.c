@@ -1082,7 +1082,8 @@ static int treat_device(health *h, int what, char *msg, size_t msg_size)
         snprintf(msg, msg_size, "Put the defibrillator vest on first");
         return 0;
     }
-    if (what == TREAT_DEFIB_UP || what == TREAT_DEFIB_DOWN || what >= TREAT_DEFIB_SET) {
+    if (what == TREAT_DEFIB_UP || what == TREAT_DEFIB_DOWN ||
+        (what >= TREAT_DEFIB_SET && what < TREAT_DEFIB_SET + DEFIB_POSITIONS)) {
         const int at = health_defib_position(h);
         const int to = what >= TREAT_DEFIB_SET ? what - TREAT_DEFIB_SET : at + (what == TREAT_DEFIB_UP ? 1 : -1);
         if (to < 0 || to >= DEFIB_POSITIONS) {
@@ -1093,8 +1094,28 @@ static int treat_device(health *h, int what, char *msg, size_t msg_size)
         if (d->knob == DEFIB_KNOB_AED) snprintf(msg, msg_size, "Knob on AED: it analyses and shocks");
         else if (d->knob == DEFIB_KNOB_MONITOR) snprintf(msg, msg_size, "Knob on monitor: no shocks");
         else if (d->knob == DEFIB_KNOB_OFF) snprintf(msg, msg_size, "Defibrillator off");
+        else if (d->knob == DEFIB_KNOB_PACE)
+            snprintf(msg, msg_size, "Pacer, %.0f mA at %.0f a minute: ; ' set the current, , . the rate",
+                     (double)d->pace_ma, (double)d->pace_rate);
         else snprintf(msg, msg_size, "Manual, %.0f J: you read, charge and shock", (double)d->dial);
         return 1;
+    }
+    if (what >= TREAT_PACE_MORE) {
+        if (d->knob != DEFIB_KNOB_PACE) {
+            snprintf(msg, msg_size, "Turn the knob to PACE first");
+            return 0;
+        }
+        if (what == TREAT_PACE_MORE || what == TREAT_PACE_LESS)
+            d->pace_ma = pacer_step_ma(d->pace_ma, what == TREAT_PACE_MORE ? 1 : -1);
+        else d->pace_rate = pacer_step_rate(d->pace_rate, what == TREAT_PACE_FASTER ? 1 : -1);
+        if (d->pace_ma > 0.0f)
+            snprintf(msg, msg_size, "Pacing at %.0f mA, %.0f a minute", (double)d->pace_ma, (double)d->pace_rate);
+        else snprintf(msg, msg_size, "Pacer at 0 mA: no pulses");
+        return 1;
+    }
+    if (d->knob == DEFIB_KNOB_PACE) {
+        snprintf(msg, msg_size, "Pacing: ; ' set the current, , . the rate");
+        return 0;
     }
     if (d->knob != DEFIB_KNOB_MANUAL) {
         snprintf(msg, msg_size, "Turn the knob ([ ]) to an energy first");
@@ -1187,10 +1208,14 @@ int health_arrest_control(int what)
     case TREAT_DEFIB_CHARGE:
     case TREAT_DEFIB_SYNC:
     case TREAT_DEFIB_DISARM:
+    case TREAT_PACE_MORE:
+    case TREAT_PACE_LESS:
+    case TREAT_PACE_FASTER:
+    case TREAT_PACE_SLOWER:
     case TREAT_CPR_RUN:
     case TREAT_CPR_DEEPER:
     case TREAT_CPR_SHALLOWER: return 1;
-    default: return what >= TREAT_DEFIB_SET && what < TREAT_COUNT;
+    default: return what >= TREAT_DEFIB_SET && what < TREAT_DEFIB_SET + DEFIB_POSITIONS;
     }
 }
 
@@ -1481,7 +1506,11 @@ int health_treat(health *h, inventory *inv, int part, int what, int water_nearby
     case TREAT_DEFIB_DOWN:
     case TREAT_DEFIB_CHARGE:
     case TREAT_DEFIB_SYNC:
-    case TREAT_DEFIB_DISARM: return treat_device(h, what, msg, msg_size);
+    case TREAT_DEFIB_DISARM:
+    case TREAT_PACE_MORE:
+    case TREAT_PACE_LESS:
+    case TREAT_PACE_FASTER:
+    case TREAT_PACE_SLOWER: return treat_device(h, what, msg, msg_size);
     default:
         if (what >= TREAT_DEFIB_SET && what < TREAT_COUNT) return treat_device(h, what, msg, msg_size);
         snprintf(msg, msg_size, "?");
@@ -1554,7 +1583,8 @@ static void write_samples(health *h, const health_env *e, double dt, const float
         if (!h->dead && r != RHYTHM_VF && r != RHYTHM_ASYSTOLE) {
             const int newest = ts >= c->t_vent;
             double tv = newest ? c->t_vent : c->prev_vent;
-            int ectopic = newest ? c->last_ectopic : c->prev_ectopic;
+            /* A paced beat starts in the ventricle too: wide. */
+            int ectopic = newest ? c->last_ectopic || c->paced : c->prev_ectopic || c->prev_paced;
             /* A beat the pathway began: in sinus the node's impulse joins it
              * 0.05 s later (a delta wave, then a normal QRS); from flutter or
              * AF the pathway carries all of it, wide. */
@@ -1568,7 +1598,7 @@ static void write_samples(health *h, const health_env *e, double dt, const float
              * wave runs on under this one. */
             if (newest && c->prev_vent >= 0.0)
                 ecg += ecg_qrst((float)(ts - c->prev_vent) - (c->prev_pre && !fast_atria ? 0.05f : 0.0f), c->apd_prev,
-                                wide || c->prev_ectopic || (c->prev_pre && fast_atria), st);
+                                wide || c->prev_ectopic || c->prev_paced || (c->prev_pre && fast_atria), st);
             double ta = ts >= c->t_atria ? c->t_atria : h->atria_prev;
             if (ta >= 0.0 && cond_atria_on(r) > 0.0f) ecg += ecg_p((float)(ts - ta));
             /* Flutter's sawtooth: each wave a slow fall and a sharp return. */
@@ -1584,6 +1614,9 @@ static void write_samples(health *h, const health_env *e, double dt, const float
             ecg = amp * (0.6f * sinf(25.8f * s + 1.3f * sinf(1.7f * s)) + 0.4f * sinf(33.3f * s + 0.7f) +
                          0.3f * sinf(41.9f * s + 2.0f * sinf(0.9f * s)));
         }
+        /* The pacer's pulse: one tall, narrow spike, whether or not the
+         * heart follows it. */
+        if (c->last_pace >= 0.0 && ts >= c->last_pace && ts - c->last_pace < ds) ecg += 1.5f;
         /* Baseline wander with breathing, and motion artefact when moving. */
         ecg += 0.04f * sinf(6.2831853f * h->breath_phase) +
                (frand(h) - 0.5f) * (0.02f + 0.03f * (float)fclamp((float)e->speed, 0.0f, 8.0f));
@@ -2399,6 +2432,7 @@ static void defib_attach(health *h, int on)
 {
     defib_state *d = &h->defib;
     memset(d, 0, sizeof *d);
+    d->pace_rate = PACER_RATE_START;
     if (!on) return;
     d->seen = -1;
     d->since_shock = 1e9f;
@@ -2430,6 +2464,36 @@ int health_vest(health *h, int on)
 }
 
 int health_heart_stopped(const health *h) { return !h->dead && !health_rhythm_perfusing(h->rhythm); }
+
+/* The vest's pacer, for the heart's timing: a pulse past the threshold
+ * fires the ventricles, unless they fibrillate or have stopped answering
+ * at all. */
+static void pace_input(const health *h, conduction_input *ki)
+{
+    if (!health_pacing(h)) return;
+    ki->pace_rate = h->defib.pace_rate;
+    ki->pace_capture = h->rhythm != RHYTHM_VF && h->rhythm != RHYTHM_ASYSTOLE &&
+                       h->defib.pace_ma >= health_pace_threshold(h);
+}
+
+/* Every pulse jerks the chest wall, captured or not, and hurts. */
+static void pace_pulse(health *h)
+{
+    h->pace_twitch = maxf(h->pace_twitch, pacer_twitch(h->defib.pace_ma));
+    h->part[BP_CHEST].pain_spike = maxf(h->part[BP_CHEST].pain_spike, pacer_pain(h->defib.pace_ma));
+}
+
+float health_pace_threshold(const health *h)
+{
+    const pacer_heart p = {h->base.mass, h->ischemia, h->potassium, h->lactate, h->stun, h->scar};
+    return pacer_threshold(&p);
+}
+
+int health_pacing(const health *h)
+{
+    const defib_state *d = &h->defib;
+    return !h->dead && h->vest.worn && d->phase != DEFIB_OFF && d->knob == DEFIB_KNOB_PACE && d->pace_ma > 0.0f;
+}
 
 int health_quick_key(const health *h, int what)
 {
@@ -2740,8 +2804,8 @@ static void defib_fire(health *h)
 
 /* A manual defibrillator's energy steps. */
 static const float DIAL_J[] = {50.0f, 70.0f, 100.0f, 150.0f, 200.0f, 300.0f, 360.0f};
-enum { DIAL_N = (int)(sizeof DIAL_J / sizeof DIAL_J[0]), DIAL_FIRST = DEFIB_POSITIONS - DIAL_N };
-_Static_assert(DIAL_FIRST == 3, "the knob reads OFF, MON, AED, then the energies");
+enum { DIAL_N = (int)(sizeof DIAL_J / sizeof DIAL_J[0]), DIAL_FIRST = 3, DIAL_PACE = DIAL_FIRST + DIAL_N };
+_Static_assert(DIAL_PACE == DEFIB_POSITIONS - 1, "the knob reads OFF, MON, AED, then the energies, then PACE");
 
 int health_defib_position(const health *h)
 {
@@ -2749,6 +2813,7 @@ int health_defib_position(const health *h)
     if (d->knob == DEFIB_KNOB_OFF) return 0;
     if (d->knob == DEFIB_KNOB_MONITOR) return 1;
     if (d->knob == DEFIB_KNOB_AED) return 2;
+    if (d->knob == DEFIB_KNOB_PACE) return DIAL_PACE;
     const float j = health_defib_step(d->dial, 0);
     for (int i = 0; i < DIAL_N; i++)
         if (DIAL_J[i] == j) return DIAL_FIRST + i;
@@ -2761,13 +2826,14 @@ void health_defib_turn(health *h, int position)
     if (position >= DEFIB_POSITIONS) position = DEFIB_POSITIONS - 1;
     static const int KNOB[DIAL_FIRST] = {DEFIB_KNOB_OFF, DEFIB_KNOB_MONITOR, DEFIB_KNOB_AED};
     if (position < DIAL_FIRST) health_defib_knob(h, KNOB[position], h->defib.dial);
+    else if (position == DIAL_PACE) health_defib_knob(h, DEFIB_KNOB_PACE, h->defib.dial);
     else health_defib_knob(h, DEFIB_KNOB_MANUAL, DIAL_J[position - DIAL_FIRST]);
 }
 
 const char *health_defib_position_name(int position)
 {
-    static const char *const NAMES[DEFIB_POSITIONS] = {"OFF", "MON", "AED", "50",  "70",
-                                                       "100", "150", "200", "300", "360"};
+    static const char *const NAMES[DEFIB_POSITIONS] = {"OFF", "MON", "AED", "50",  "70",  "100",
+                                                       "150", "200", "300", "360", "PACE"};
     return position >= 0 && position < DEFIB_POSITIONS ? NAMES[position] : "";
 }
 
@@ -2784,7 +2850,7 @@ float health_defib_step(float joules, int dir)
 void health_defib_knob(health *h, int knob, float joules)
 {
     defib_state *d = &h->defib;
-    d->knob = knob == DEFIB_KNOB_MONITOR || knob == DEFIB_KNOB_MANUAL || knob == DEFIB_KNOB_OFF ? knob : DEFIB_KNOB_AED;
+    d->knob = knob >= DEFIB_KNOB_AED && knob <= DEFIB_KNOB_PACE ? knob : DEFIB_KNOB_AED;
     d->dial = health_defib_step(joules, 0);
     if (d->phase == DEFIB_OFF) return;
     /* Turning the knob dumps the charge, as on a real device. */
@@ -3426,6 +3492,7 @@ void health_step(health *h, const health_env *e, double dt)
     for (int i = 0; i < HEALTH_LOG; i++) h->log_age[i] += (float)dt;
     h->hurt_flash = maxf(0.0f, h->hurt_flash - (float)dt * 0.8f);
     h->wake_flash = maxf(0.0f, h->wake_flash - (float)dt * 0.8f);
+    h->pace_twitch *= expf(-(float)dt / 0.08f); /* a 40 ms pulse's twitch, gone within a tenth of a second */
     if (h->dead) {
         /* Death takes the vest off, so nothing half-fitted or armed waits
          * on the body for the respawn. */
@@ -3625,14 +3692,16 @@ void health_step(health *h, const health_env *e, double dt)
     /* Sympathetic tone and adrenaline shorten the action potential and so
      * the contraction (lusitropy), which is what leaves a racing heart time
      * to fill. */
-    conduction_input ki = {sa,        ao.av_delay,       irr,
-                           h->rhythm, h->base.accessory, 1.0f - 0.16f * fminf(1.0f, h->symp + 0.5f * beta)};
-    double ta_old = h->cond.t_atria;
+    conduction_input ki = {
+        sa, ao.av_delay, irr, h->rhythm, h->base.accessory, 1.0f - 0.16f * fminf(1.0f, h->symp + 0.5f * beta), 0.0f, 0};
+    pace_input(h, &ki);
+    double ta_old = h->cond.t_atria, pace_old = h->cond.last_pace;
     /* The heart's timing draws on a stream of its own: nothing else that
      * draws (breathing's jitter, the nerves' noise) moves an ectopic beat,
      * and no beat moves the rolls for injuries. */
     cond_step(&h->cond, &ki, h->t - dt, dt);
     if (h->cond.t_atria != ta_old) h->atria_prev = ta_old;
+    if (h->cond.last_pace != pace_old) pace_pulse(h);
 
     circ_input ci = {0};
     ci.t_atria = h->cond.t_atria;
@@ -4565,9 +4634,11 @@ static const wire_field HEALTH_FIELDS[] = {
     H(defib.timer),
     H(defib.joules),
     H(defib.since_shock),
-    WIRE_I32R(health, defib.knob, DEFIB_KNOB_AED, DEFIB_KNOB_OFF),
+    WIRE_I32R(health, defib.knob, DEFIB_KNOB_AED, DEFIB_KNOB_PACE),
     WIRE_I32R(health, defib.sync, 0, 1),
     H(defib.dial),
+    H(defib.pace_ma),
+    H(defib.pace_rate),
     WIRE_I32R(health, vest.worn, 0, 1),
     H(vest.fitting),
     WIRE_I32R(health, vest.queued, 0, TREAT_COUNT),
@@ -4654,6 +4725,7 @@ static const wire_field HEALTH_FIELDS[] = {
     HI(dead),
     WIRE_I32R(health, cause, DEATH_NONE, DEATH_OVERDOSE),
     H(hurt_flash),
+    H(pace_twitch),
     H(wake_flash),
     HD(t),
     WIRE_U32(health, rng),

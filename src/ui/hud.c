@@ -209,6 +209,9 @@ static int defib_prompt(const health *h, char *buf, size_t n)
     else if (d->knob == DEFIB_KNOB_MANUAL) snprintf(buf, n, "Defibrillator: manual, %.0f J", (double)d->dial);
     else if (d->knob == DEFIB_KNOB_MONITOR) snprintf(buf, n, "Defibrillator: monitor only");
     else if (d->knob == DEFIB_KNOB_OFF) snprintf(buf, n, "Defibrillator off");
+    else if (d->knob == DEFIB_KNOB_PACE && d->pace_ma > 0.0f)
+        snprintf(buf, n, "Pacer: %.0f mA at %.0f a minute", (double)d->pace_ma, (double)d->pace_rate);
+    else if (d->knob == DEFIB_KNOB_PACE) snprintf(buf, n, "Pacer at 0 mA: ' raises the current");
     else if (arrest) snprintf(buf, n, "Defibrillator: no shock advised");
     else snprintf(buf, n, "Vest on: monitoring");
     return arrest || d->since_shock < 5.0f ? 3 : 0;
@@ -853,6 +856,9 @@ static void screen_status(const health *h, char *b, size_t n)
     else if (left > 0 && d->knob == DEFIB_KNOB_AED) snprintf(b, n, "CPR - ANALYSE IN %d:%02d", left / 60, left % 60);
     else if (d->knob == DEFIB_KNOB_MANUAL) snprintf(b, n, "MANUAL %.0f J - K CHARGES", (double)d->dial);
     else if (d->knob == DEFIB_KNOB_MONITOR) snprintf(b, n, "MONITOR ONLY");
+    else if (d->knob == DEFIB_KNOB_PACE && d->pace_ma > 0.0f)
+        snprintf(b, n, "PACING %.0f PPM %.0f MA", (double)d->pace_rate, (double)d->pace_ma);
+    else if (d->knob == DEFIB_KNOB_PACE) snprintf(b, n, "PACER 0 MA");
     else if (arrest) snprintf(b, n, "NO SHOCK ADVISED");
     else snprintf(b, n, "MONITORING");
 }
@@ -886,6 +892,7 @@ static void device_screen(ui *u, const health *h, float x, float y, float w, flo
         snprintf(b, sizeof b, arrest ? "---" : "%.0f", (double)h->hr);
         ui_text(u, ix + 24, y + 5, 1, arrest && blink(h, 2) ? C_ART : D_PHOS, b);
         if (d->knob == DEFIB_KNOB_MANUAL) snprintf(b, sizeof b, "%.0f J%s", (double)d->dial, d->sync ? " SYNC" : "");
+        else if (d->knob == DEFIB_KNOB_PACE) snprintf(b, sizeof b, "PACER");
         else snprintf(b, sizeof b, "%s", d->knob == DEFIB_KNOB_AED ? "AED" : "MONITOR");
         ui_text(u, x + (w - ui_text_width(b, 1)) * 0.5f, y + 5, 1, D_AMBER, b);
         snprintf(b, sizeof b, "SHOCKS %d", d->shocks);
@@ -948,20 +955,21 @@ static int device_key(ui *u, const hud_state *s, float x, float y, float w, floa
 }
 
 /* The selector knob: the dial's labels round it from OFF at the lower
- * left, clockwise through MON and AED to 360 J at the lower right; the
+ * left, clockwise through MON, AED and the energies to PACE at the lower
+ * right; the
  * set one lit (the modes in amber). A label is a button; so is either
  * half of the knob, turning it a notch that way. */
 static void device_knob(ui *u, const health *h, hud_state *s, float cx, float cy)
 {
-    const float pi = 3.14159265f, r = 20.0f, label_r = 37.0f;
+    const float pi = 3.14159265f, r = 20.0f, label_r = 37.0f, step = 270.0f / (float)(DEFIB_POSITIONS - 1);
     const int at = health_defib_position(h);
     for (int p = 0; p < DEFIB_POSITIONS; p++) {
-        const float a = (-135.0f + 30.0f * (float)p) * pi / 180.0f;
+        const float a = (-135.0f + step * (float)p) * pi / 180.0f;
         const char *name = health_defib_position_name(p);
         const float tw = ui_text_width(name, 1), lx = cx + label_r * sinf(a), ly = cy - label_r * cosf(a);
         /* Labels sit outside the circle: anchored on their inner edge. */
         const float bx = sinf(a) < -0.1f ? lx - tw : (sinf(a) > 0.1f ? lx : lx - tw * 0.5f), by = ly - 3.5f;
-        const int mode = p < 3, on = p == at;
+        const int mode = p < 3 || p == DEFIB_POSITIONS - 1, on = p == at;
         if (on) ui_rect(u, bx - 2, by - 2, tw + 4, 11, mode ? D_AMBER : D_BONE);
         ui_text(u, bx, by, 1, on ? D_SUNK : (mode ? D_AMBER : D_DIM), name);
         if (in_rect(s, bx - 2, by - 2, tw + 4, 11) && s->click) s->pick_treat = TREAT_DEFIB_SET + p;
@@ -972,7 +980,7 @@ static void device_knob(ui *u, const health *h, hud_state *s, float cx, float cy
         disc(u, cx, cy, r, (float)k * 2.0f * pi / 30.0f, (float)(k + 1) * 2.0f * pi / 30.0f, 1,
              (k & 1) ? ui_rgba(38, 36, 35, 255) : ui_rgba(50, 47, 46, 255));
     disc(u, cx, cy, 7.0f, 0.0f, 2.0f * pi, 12, ui_rgba(44, 41, 40, 255));
-    const float a = (-135.0f + 30.0f * (float)at) * pi / 180.0f;
+    const float a = (-135.0f + step * (float)at) * pi / 180.0f;
     ui_line(u, cx + 5.0f * sinf(a), cy - 5.0f * cosf(a), cx + (r - 2.0f) * sinf(a), cy - (r - 2.0f) * cosf(a), 3.0f,
             D_BONE);
     if (s->click && in_rect(s, cx - r, cy - r, r, 2 * r)) s->pick_treat = TREAT_DEFIB_DOWN;
@@ -1005,6 +1013,28 @@ static void compressor(ui *u, const health *h, hud_state *s, float x, float y, f
         s->pick_treat = TREAT_CPR_DEEPER;
 }
 
+/* On PACE the right-hand keys are the pacer's two settings, each a
+ * readout between - and +: the current (; ') and the rate (, .). */
+static void pacer_keys(ui *u, const health *h, hud_state *s, float x, float y, float w)
+{
+    const defib_state *d = &h->defib;
+    for (int row = 0; row < 2; row++) {
+        const float ry = y + 25.0f * (float)row;
+        char b[24] = {0};
+        if (row == 0) snprintf(b, sizeof b, "%.0f mA", (double)d->pace_ma);
+        else snprintf(b, sizeof b, "%.0f/min", (double)d->pace_rate);
+        if (device_key(u, s, x, ry, 14, 20, NULL, 0, "-", NULL, 1, 0.0f, 0))
+            s->pick_treat = row ? TREAT_PACE_SLOWER : TREAT_PACE_LESS;
+        ui_rect(u, x + 17, ry, w - 34, 20, D_SUNK);
+        bevel(u, x + 17, ry, w - 34, 20, 0);
+        ui_text(u, x + 17 + (w - 34 - ui_text_width(b, 1)) * 0.5f, ry + 6.5f, 1, D_PHOS, b);
+        if (device_key(u, s, x + w - 14, ry, 14, 20, NULL, 0, "+", NULL, 1, 0.0f, 0))
+            s->pick_treat = row ? TREAT_PACE_FASTER : TREAT_PACE_MORE;
+    }
+    ui_text(u, x, y + 52, 1, D_DIM, "; ' current");
+    ui_text(u, x, y + 64, 1, D_DIM, ", . rate");
+}
+
 /* The whole device, w x hh at x, y. */
 static void device(ui *u, const health *h, hud_state *s, float x, float y, float w, float hh)
 {
@@ -1027,22 +1057,24 @@ static void device(ui *u, const health *h, hud_state *s, float x, float y, float
     ui_text(u, x + 14, cy + 1, 1, D_SUNK, tape);
     device_knob(u, h, s, x + 66, cy + 60);
 
-    const int manual = d->knob == DEFIB_KNOB_MANUAL, aed = d->knob == DEFIB_KNOB_AED;
+    const int manual = d->knob == DEFIB_KNOB_MANUAL, aed = d->knob == DEFIB_KNOB_AED, pace = d->knob == DEFIB_KNOB_PACE;
     const float bx = x + 128, bw = w - 10 - 128;
+    if (pace) pacer_keys(u, h, s, bx, cy, bw);
     const float charge = d->phase == DEFIB_CHARGE ? d->joules / fmaxf(manual ? d->dial : d->joules + 1.0f, 1.0f)
                          : (d->phase == DEFIB_READY || d->phase == DEFIB_SYNC) ? 1.0f
                                                                                : 0.0f;
-    if (device_key(u, s, bx, cy, bw, 20, "2", D_CHARGE, "Charge", "K", manual, charge, ui_alpha(D_CHARGE, 0.35f)))
+    if (!pace &&
+        device_key(u, s, bx, cy, bw, 20, "2", D_CHARGE, "Charge", "K", manual, charge, ui_alpha(D_CHARGE, 0.35f)))
         s->pick_treat = TREAT_DEFIB_CHARGE;
     const int ready = d->phase == DEFIB_READY || d->phase == DEFIB_SYNC || d->phase == DEFIB_CLEAR;
-    if (device_key(u, s, bx, cy + 25, bw, 20, "3", D_SHOCK, "Shock", "J", manual || aed,
-                   ready && blink(h, 2) ? 1.0f : 0.0f, ui_alpha(D_SHOCK, 0.6f)))
+    if (!pace && device_key(u, s, bx, cy + 25, bw, 20, "3", D_SHOCK, "Shock", "J", manual || aed,
+                            ready && blink(h, 2) ? 1.0f : 0.0f, ui_alpha(D_SHOCK, 0.6f)))
         s->pick_treat = TREAT_SHOCK;
-    if (device_key(u, s, bx, cy + 50, bw, 18, NULL, 0, "Sync", "Y", manual, d->sync ? 1.0f : 0.0f,
-                   ui_alpha(D_PHOS, 0.25f)))
+    if (!pace && device_key(u, s, bx, cy + 50, bw, 18, NULL, 0, "Sync", "Y", manual, d->sync ? 1.0f : 0.0f,
+                            ui_alpha(D_PHOS, 0.25f)))
         s->pick_treat = TREAT_DEFIB_SYNC;
-    if (device_key(u, s, bx, cy + 72, bw, 18, NULL, 0, "Disarm", NULL, manual && (ready || d->phase == DEFIB_CHARGE),
-                   0.0f, 0))
+    if (!pace && device_key(u, s, bx, cy + 72, bw, 18, NULL, 0, "Disarm", NULL,
+                            manual && (ready || d->phase == DEFIB_CHARGE), 0.0f, 0))
         s->pick_treat = TREAT_DEFIB_DISARM;
     if (h->cpr.worn || h->cpr.fitting > 0.0f) {
         compressor(u, h, s, x + 10, y + hh - 28, w - 20);
@@ -1050,6 +1082,7 @@ static void device(ui *u, const health *h, hud_state *s, float x, float y, float
     }
     ui_text_wrap(u, x + 10, y + hh - 26, w - 20, 2, 1, D_DIM,
                  manual                          ? "Read the trace, charge, shock. Sync: rhythms with a pulse."
+                 : pace                          ? "Raise mA until each spike brings a wide beat and a pulse."
                  : aed                           ? "AED: it analyses and shocks by itself. J shocks now."
                  : d->knob == DEFIB_KNOB_MONITOR ? "Monitor: it watches and never shocks."
                                                  : "Off: the screen is dark.");

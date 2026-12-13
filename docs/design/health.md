@@ -40,6 +40,13 @@ minutes, so that apnoea without help ends in a hypoxic arrest. IEC
 from open papers (`CREDITS.md`). Still open: the muscle damage along
 the current's path, which waits for the muscles' energy model (B3).
 
+The defibrillator vest also paces (#189): on PACE its pads send a pulse
+whenever no ventricular beat has come for the set interval, and a pulse
+past the body's capture threshold (`pacer.c`) fires the ventricles as a
+wide beat. That carries a complete heart block at the chosen rate. Every
+pulse twitches the chest and hurts, and nothing captures in VF or
+asystole.
+
 Creative and spectator freeze the body as it was: no step, no falls,
 no creatures hunting it, until a mode with a body resumes it where it
 stood. Adrenaline speeds the heart only into the headroom left below

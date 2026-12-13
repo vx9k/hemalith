@@ -48,6 +48,9 @@ typedef struct {
     float cl_mem;          /* s, the cycle length the ventricles' action potential has adapted to */
     int prev_ectopic;      /* the beat before the last was ectopic */
     int prev_pre;          /* the beat before the last came through the accessory pathway */
+    double pace_ref;       /* s, where a demand pacer counts its interval from: the last beat or pulse; -1 none */
+    double last_pace;      /* s, the pacer's last pulse; -1 none */
+    int paced, prev_paced; /* the last beat, and the one before, came from a pacing pulse */
 } conduction;
 
 typedef struct {
@@ -57,12 +60,16 @@ typedef struct {
     int rhythm;         /* rhythm_kind (health.h) */
     int accessory;      /* an accessory pathway beside the AV node (WPW) */
     float apd_scale;    /* x action potential duration: sympathetic tone and adrenaline shorten it; 0 means 1 */
+    float pace_rate;    /* ppm of a demand pacer on the chest; 0 none */
+    int pace_capture;   /* its pulses are strong enough to fire the ventricles */
 } conduction_input;
 
 void cond_init(conduction *k);
 
 /* Advances from t to t + dt, drawing chance from k->rng. Returns how
- * many times the ventricles fired. */
+ * many times the ventricles fired. A pacer fires when no ventricular
+ * beat has come for 60 / pace_rate s, and its pulse fires them if it
+ * captures and finds them recovered. */
 int cond_step(conduction *k, const conduction_input *in, double t, double dt);
 
 /* s a ventricular action potential lasts after a diastolic interval of
