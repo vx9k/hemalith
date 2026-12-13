@@ -8,6 +8,7 @@
 #include "test_util.h"
 
 #include <errno.h>
+#include <signal.h>
 #include <stdlib.h>
 #include <string.h>
 #include <sys/wait.h>
@@ -17,10 +18,11 @@
 #define RUN_MARK "@@hm_tests"
 
 typedef struct {
-    pid_t pid;
     FILE *out; /* the child's stdout and stderr, read back when it ends */
-    int suite, part;
     double start;
+    pid_t pid;
+    int suite, part;
+    int told; /* already named as slow */
 } run_slot;
 
 typedef struct {
@@ -153,6 +155,36 @@ static void finish_suite(const test_suite *s, run_slot *r, int status, int verbo
     if (verbose) printf("%7.2f s  %s\n", os_now() - r->start, name);
 }
 
+/* A child's output only shows once it ends, and CTest kills a run that
+ * hangs without letting it say anything, so a timeout on CI named no
+ * suite. The parent wakes now and then while it waits and names each
+ * suite that has run longer than HM_TESTS_SLOW seconds (default 120), so
+ * the log of a run that times out shows which one held it up. */
+static void run_tick(int sig) { (void)sig; }
+
+static double slow_limit(void)
+{
+    const char *v = getenv("HM_TESTS_SLOW");
+    char *end = NULL;
+    double s = v ? strtod(v, &end) : 0.0;
+    return v && end != v && s > 0.0 ? s : 120.0;
+}
+
+static void name_slow(const test_suite *s, run_slot *slot, int busy, double limit)
+{
+    double now = os_now();
+    for (int i = 0; i < busy; i++) {
+        run_slot *r = &slot[i];
+        if (r->told || now - r->start < limit) continue;
+        r->told = 1;
+        if (s[r->suite].parts > 1)
+            printf("hm_tests: %s part %d/%d still running after %.0f s\n", s[r->suite].name, r->part + 1,
+                   s[r->suite].parts, now - r->start);
+        else printf("hm_tests: %s still running after %.0f s\n", s[r->suite].name, now - r->start);
+        if (fflush(stdout) != 0) perror("hm_tests: fflush");
+    }
+}
+
 static void run_serial(const run_opts *o, const test_suite *s, int n)
 {
     for (int i = 0; i < n; i++) {
@@ -167,6 +199,12 @@ static int run_forked(const run_opts *o, const test_suite *s, int n)
 {
     run_slot slot[RUN_MAX_JOBS] = {0};
     int busy = 0, next = 0, part = 0;
+    double limit = slow_limit();
+    unsigned tick = limit >= 120.0 ? 30u : limit >= 4.0 ? (unsigned)(limit / 4.0) : 1u;
+    /* No SA_RESTART: the alarm has to break waitpid out of its wait. */
+    struct sigaction sa = {0};
+    sa.sa_handler = run_tick;
+    if (sigemptyset(&sa.sa_mask) != 0 || sigaction(SIGALRM, &sa, NULL) != 0) perror("hm_tests: sigaction");
     for (;;) {
         while (busy < o->jobs && next < n) {
             if (wanted(o, s[next].name)) slot[busy++] = start_suite(&s[next], next, part);
@@ -175,10 +213,17 @@ static int run_forked(const run_opts *o, const test_suite *s, int n)
                 next++;
             }
         }
-        if (busy == 0) return 0;
+        if (busy == 0) {
+            alarm(0);
+            return 0;
+        }
         int status = 0;
+        alarm(tick);
         pid_t p = waitpid(-1, &status, 0);
-        if (p < 0 && errno == EINTR) continue;
+        if (p < 0 && errno == EINTR) {
+            name_slow(s, slot, busy, limit);
+            continue;
+        }
         if (p < 0) {
             perror("hm_tests: waitpid");
             for (int i = 0; i < busy; i++)
