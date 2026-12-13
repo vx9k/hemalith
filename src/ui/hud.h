@@ -55,6 +55,12 @@ typedef struct {
     int alert_count;
     int animated;           /* hud_update has run: draw the animated list */
     float clock;            /* s of real time hud_update has seen: smooth motion at any frame rate */
+    /* The twelve-lead printout: the panel's key asks for it (ecg12_req,
+     * read by hud_update), the vest's monitor prints it, and it stays as
+     * printed until asked again. */
+    int ecg12_req, ecg12, ecg12_ok;
+    ecg12_beat ecg12_beat;
+    float ecg12_hr, ecg12_trop;
 } hud_state;
 
 /* Advances the alert animation and the inner voice by dt seconds of real
