@@ -146,8 +146,16 @@ static double open_frac(double v, double v0)
     return a * a;
 }
 
+/* The pericardium: slack around a resting heart (about 280 mL of
+ * chambers here), stiff past a reserve of about 120 mL, so that a few
+ * hundred mL of blood in the sac squeezes the heart and an exercising
+ * heart's filling only just reaches it. An acute effusion of 150-200 mL
+ * is enough for tamponade (Spodick 2003, CREDITS.md). */
+#define PERI_V 350.0 /* mL of heart and sac where the stretch starts */
+#define PERI_K 30.0  /* mL per e-fold of the pressure past it */
+
 typedef struct {
-    double q_aov, q_bed[CB_COUNT], q_cor, q_finger, lost;
+    double q_aov, q_bed[CB_COUNT], q_cor, q_finger, lost, peri, peri_in;
 } flow_out;
 
 /* Pressures from volumes, then every flow; dv gets each compartment's
@@ -163,8 +171,8 @@ static void derive(const circ *c, const circ_input *in, const double *v, double 
     double drained[CC_COUNT] = {0};
     const double push = circ_squeeze(in, t);
 
-    double v_heart = v[CC_RA] + v[CC_RV] + v[CC_LA] + v[CC_LV];
-    double peri = fmax(0.0, 0.4 * expm1((v_heart - 500.0) / 80.0));
+    double v_heart = v[CC_RA] + v[CC_RV] + v[CC_LA] + v[CC_LV] + (double)in->peri_ml;
+    double peri = fmax(0.0, 0.4 * expm1((v_heart - PERI_V) / PERI_K));
     static const int CHAMBER[4] = {CC_RA, CC_RV, CC_LA, CC_LV};
     double v0e[CC_COUNT] = {0}; /* each compartment's unstressed volume now */
     for (int k = 0; k < 4; k++) {
@@ -254,6 +262,15 @@ static void derive(const circ *c, const circ_input *in, const double *v, double 
         dv[i] -= d;
         drained[i] += d;
     }
+    /* The ventricle's wall pressure drives blood through a hole in it;
+     * the sac pushes back, so a filling sac slows its own bleed. */
+    fo->peri = peri;
+    if (in->peri_leak > 0.0f && v[CC_RV] > 0.0) {
+        double q = (double)in->peri_leak * fmax(0.0, p[CC_RV] - peri - outside(in, CC_RV));
+        dv[CC_RV] -= q;
+        fo->peri_in = q;
+        fo->lost += q;
+    }
     /* An empty compartment has nothing to give, to a wound either: a
      * standing body's leg artery still has the column's head of pressure
      * once it is empty, and counting that as lost bled blood that wasn't
@@ -308,7 +325,7 @@ void circ_step(circ *c, const circ_input *in, double t0, double dt)
 
     double p1[CC_COUNT] = {0}, p2[CC_COUNT] = {0}, k1[CC_COUNT] = {0}, k2[CC_COUNT] = {0}, vt[CC_COUNT] = {0};
     flow_out f1 = {0}, f2 = {0};
-    double sum_bed[CB_COUNT] = {0}, sum_cor = 0.0, sum_ao = 0.0, sum_fin = 0.0, lost = 0.0;
+    double sum_bed[CB_COUNT] = {0}, sum_cor = 0.0, sum_ao = 0.0, sum_fin = 0.0, lost = 0.0, peri_in = 0.0;
     int n = 0;
     while ((double)(c->steps + 1) * CIRC_H <= t_end + 1e-9) {
         double t = (double)c->steps * CIRC_H;
@@ -370,10 +387,12 @@ void circ_step(circ *c, const circ_input *in, double t0, double dt)
         sum_ao += f1.q_aov;
         sum_fin += f1.q_finger;
         lost += fmax(0.0, step_lost - over);
+        peri_in += 0.5 * CIRC_H * (f1.peri_in + f2.peri_in);
         c->steps++;
         n++;
     }
     c->lost = (float)lost;
+    c->peri_in = (float)fmin(peri_in, lost);
     if (n == 0) return;
     for (int b = 0; b < CB_COUNT; b++) c->q_bed[b] = (float)(sum_bed[b] / n);
     c->q_cor = (float)(sum_cor / n);
@@ -381,6 +400,7 @@ void circ_step(circ *c, const circ_input *in, double t0, double dt)
     c->q_finger = (float)(sum_fin / n);
     derive(c, in, c->v, (double)c->steps * CIRC_H, p1, k1, &f1);
     for (int i = 0; i < CC_COUNT; i++) c->p[i] = (float)p1[i];
+    c->p_peri = (float)f1.peri;
     c->wave_ao = c->p[CC_AO];
     c->wave_finger = (float)f1.q_finger;
 }

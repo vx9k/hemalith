@@ -121,6 +121,7 @@ static void test_each_kind_persists(void)
         else if (!strcmp(k->name, "lightning")) ok = h->resp_stun > 0.0f && !h->breathing;
         else if (!strcmp(k->name, "tension-ptx"))
             ok = h->ptx_valve == PTX_VALVE && h->pneumothorax >= 0.4f && h->part[BP_CHEST].fracture == FX_NONE;
+        else if (!strcmp(k->name, "tamponade")) ok = h->peri_leak > 0.04f && h->peri_ml > 1.0f;
         else ok = 0; /* an entry was added without teaching this test about it */
         CHECK(ok);
         mem_free(h);

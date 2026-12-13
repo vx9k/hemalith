@@ -60,6 +60,17 @@ heart stops after about twenty minutes. A needle through the chest wall
 third of chests are thicker than the needle is long). Into a sound chest
 it lets air in.
 
+A hole in the right ventricle, from a deep cut over the heart (about one
+in four) or a blow hard enough to bruise it, bleeds into the pericardial
+sac as hard as the ventricle squeezes. The sac is slack for about the
+first 150 mL and stiff after that. Around 250-300 mL the heart can't
+fill: the neck veins fill, the heart sounds go muffled, and the pressure
+falls with a narrow pulse. Untreated, the heart stops after about half an
+hour. A small hole clots before that. The needle (V) on the belly, under
+the breastbone, draws 80-150 mL and brings the pressure straight back,
+but a hole still bleeding fills the sac again. One blind tap in five
+misses, and on an empty sac one in five nicks the heart.
+
 Creative and spectator freeze the body as it was: no step, no falls,
 no creatures hunting it, until a mode with a body resumes it where it
 stood. Adrenaline speeds the heart only into the headroom left below
@@ -190,8 +201,8 @@ resistance, with a hydrostatic term `rho g dh` from each segment's height
 above the heart.
 
 - **Heart**: right and left atria and ventricles, inside a pericardium
-  whose pressure rises steeply with total heart volume (so the two sides
-  interact, and tamponade later has a place to happen).
+  whose pressure rises steeply with total heart volume and any blood in
+  the sac (so the two sides interact, and tamponade happens there).
 - **Pulmonary**: arteries, and veins with capillaries.
 - **Systemic arteries**: the thoracic aorta, the abdominal aorta.
 - **Beds**, each an arterial resistance into a venous compartment:

@@ -232,6 +232,7 @@ static void alerts_vital(const health *h, alert_list *l)
     else if (h->rhythm == RHYTHM_FLUTTER) add_alert(l, KEY, 2, "Fast heartbeat (atrial flutter)");
     else if (h->rhythm == RHYTHM_SVT) add_alert(l, KEY, 2, "Racing heart (SVT): hold B to bear down");
     if (h->ptx_tension > 5.0f) add_alert(l, KEY, 3, "Air trapped in the chest: V vents it (panel)");
+    if (h->cv.p_peri > 5.0f) add_alert(l, KEY, 3, "Blood around the heart: V on the belly drains it (panel)");
     if (h->defib.phase != DEFIB_OFF) {
         char t[64] = {0};
         int sev = defib_prompt(h, t, sizeof t);
@@ -784,7 +785,9 @@ static const struct {
     {"Eat", "E", "The food in hand, else the best there is.", TREAT_EAT},
     {"Drink", "R", "Standing in or facing water, or a full bucket.", TREAT_DRINK},
     {"Adrenaline", "N", "For a stopped heart. On a beating one it races and can derail.", TREAT_ADRENALINE},
-    {"Decompress", "V", "A needle lets air trapped in the chest out. In a sound chest it lets air in.",
+    {"Decompress", "V",
+     "A needle. In the chest it lets trapped air out; under the breastbone (belly) it draws blood from around the "
+     "heart. Where there is nothing to let out it does harm.",
      TREAT_DECOMPRESS},
     {"Vest", "G", "Defibrillator vest on or off. Its AED shocks fibrillation by itself.", TREAT_VEST},
 };

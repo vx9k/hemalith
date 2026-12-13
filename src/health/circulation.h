@@ -69,6 +69,11 @@ typedef struct {
     float cpr_p;                 /* mmHg the push adds outside the ventricles at its deepest, 0 none */
     float cpr_rate;              /* compressions per second */
     double cpr_t0;               /* s, the first compression: sets the strokes' phase */
+    /* Blood in the pericardial sac (tamponade): it takes up room the
+     * chambers would fill, and a wound in the right ventricle bleeds into
+     * it as hard as the ventricle squeezes. */
+    float peri_ml; /* mL in the sac besides the heart */
+    float peri_leak; /* mL/s/mmHg from the right ventricle into the sac */
 } circ_input;
 
 /* mmHg a compression adds outside the ventricles at time t: a half-sine
@@ -93,6 +98,8 @@ typedef struct {
     int pv_n;
     float wave_ao;               /* mmHg in the aortic root now */
     float wave_finger;           /* mL/s into the arm's bed now (a pulse oximeter's signal) */
+    float p_peri; /* mmHg in the pericardial sac after the last sub-step */
+    float peri_in; /* mL bled into the sac during the last call */
 
     /* This body's constants (circ_init). */
     double c[CC_COUNT], v0[CC_COUNT];
