@@ -47,6 +47,10 @@ typedef enum {
 
 typedef enum { CB_BRAIN, CB_UPPER, CB_SPLANCH, CB_RENAL, CB_LEGS, CB_COUNT } circ_bed;
 
+/* The left heart's valve lesions: aortic and mitral stenosis and
+ * regurgitation. */
+typedef enum { CV_AS, CV_AR, CV_MS, CV_MR, CV_COUNT } circ_valve;
+
 /* What drives the circuit over one call of circ_step. */
 typedef struct {
     /* s, the last two activations of the atria and of the ventricles; -1
@@ -78,6 +82,10 @@ typedef struct {
      * arterial bed it blocks. The rest carries all the flow, so the right
      * ventricle has to push harder; past about half it cannot. */
     float pulm_block; /* 0..1 */
+    /* Diseased valves on the left: a stenosis narrows the opening, so its
+     * resistance grows as the area's square shrinks; a leaking valve lets
+     * blood back through while it should be shut. */
+    float valve[CV_COUNT]; /* 0..1, 0 healthy */
 } circ_input;
 
 /* mmHg a compression adds outside the ventricles at time t: a half-sine

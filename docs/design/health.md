@@ -139,6 +139,29 @@ leak at its fullest, fatal within a minute), otherwise into the chest
 (1.5 L/min). Treatment that lowers the pressure waits for the drug
 engine. Until then, rest and painkillers are what the player has.
 
+Valve disease: `valve[CV_*]`, 0..1, for aortic and mitral stenosis and
+regurgitation. A stenosed valve passes the lesser of its healthy linear
+flow and the Gorlin orifice flow, 44.3 (aortic) or 37.7 (mitral) times
+the area times √ΔP. The area is 3.5 or 5 cm² times (1 − s), so s 0.8 is
+severe. A leaking valve passes Gorlin flow backward through 0.5 cm²
+(aortic) or 1 cm² (mitral) times s. Healthy valves (s 0) take the old
+code path exactly.
+
+At s 0.8, compared with a healthy heart:
+
+- **AS:** the LV peaks 25+ mmHg over the aorta at rest and 50+ running, and the run's CO falls.
+- **AR:** 142/51 against 116/81, with EDV +65 mL.
+- **MS:** `ppv` is 9.8 at rest and 43 running.
+- **MR:** EDV +50 mL, and `ppv` +5 at rest.
+
+Two other conditions cause valve lesions:
+
+- Half of type A tears give AR 0.5.
+- An RCA or LCx infarct's dead wall gives MR up to 0.6 (the posteromedial papillary muscle).
+
+Any left-heart disease lets `ppv` past 12 mmHg wet the lungs. The
+murmurs are sounds and wait on `docs/design/sound.md` (#110).
+
 Heart failure (`hf`, 0..1) scales LV Emax by 1 − 0.5·hf. A dead wall
 remodels toward 1.2·share·dead at 1% of the gap per game hour. The
 volume the kidneys defend in `account_blood` grows by 20%·hf, and they

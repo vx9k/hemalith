@@ -217,6 +217,13 @@ antiseptic runs out, or warm you up as a drink: alcohol opens the skin's
 vessels, so heat leaves faster in the cold; it dulls pain, sways and
 blurs the view, makes you vomit past ~2 g/L (and breathe it in if you are out
 cold), and days of heavy drinking halve the painkiller the liver takes.
+The left heart's valves can be diseased: a narrowed aortic valve makes
+the ventricle push far above the arteries and caps what a run gets out
+of the heart; a leaking one drops the diastolic pressure and widens the
+pulse; a narrowed mitral valve backs blood up into the lungs on effort;
+a leaking one swells the ventricle. A type A aortic tear often unhinges
+the aortic valve, and an inferior heart attack's dead muscle can let the
+mitral valve leak. (Their murmurs wait on the sound overhaul.)
 A large heart attack leaves the heart failing over the following game
 days (and a body can start with it): the kidneys hold salt and water to
 keep the weak ventricle filled, the ankles swell, and the pressure backs
