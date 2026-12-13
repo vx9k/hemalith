@@ -71,6 +71,23 @@ the breastbone, draws 80-150 mL and brings the pressure straight back,
 but a hole still bleeding fills the sac again. One blind tap in five
 misses, and on an empty sac one in five nicks the heart.
 
+A heart attack shuts one coronary artery (`infarct.c`): the LAD feeds
+45% of the left ventricle (the front wall and septum), the RCA 30% (the
+bottom wall, most of the right ventricle and, in most hearts, the AV
+node) and the circumflex 25% (the side wall). The shut territory stops
+squeezing at once. After twenty minutes it starts dying from the inside
+out (Reimer's wavefront: 38% at 40 minutes, 71% at six hours), and what
+has died is scar for good. The ST segment rises in the leads facing the
+wall and falls opposite: II, III and aVF for the RCA, V1-V4 for the LAD,
+I, aVL, V5 and V6 for the circumflex. The monitor shows lead II, and
+`health_st_leads` gives all twelve. The pain is crushing, down the left
+arm and to the jaw, or into the upper belly for the bottom wall. VF
+strikes about one in ten in the first hour, and the RCA's node often
+slows or blocks. Without a hospital, the artery only opens again when
+the body dissolves the clot itself, about one in eight by four hours.
+The opened muscle is stunned and recovers over hours. A hard blow to the
+chest can tear the LAD shut. The debug menu has one of each.
+
 Creative and spectator freeze the body as it was: no step, no falls,
 no creatures hunting it, until a mode with a body resumes it where it
 stood. Adrenaline speeds the heart only into the headroom left below

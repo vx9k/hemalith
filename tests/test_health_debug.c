@@ -122,6 +122,11 @@ static void test_each_kind_persists(void)
         else if (!strcmp(k->name, "tension-ptx"))
             ok = h->ptx_valve == PTX_VALVE && h->pneumothorax >= 0.4f && h->part[BP_CHEST].fracture == FX_NONE;
         else if (!strcmp(k->name, "tamponade")) ok = h->peri_leak > 0.04f && h->peri_ml > 1.0f;
+        else if (!strncmp(k->name, "mi-", 3))
+            ok = h->mi_artery == (k->name[3] == 'l' && k->name[4] == 'a' ? MI_LAD
+                                  : k->name[3] == 'r'                    ? MI_RCA
+                                                                         : MI_LCX) &&
+                 !h->mi_open && h->part[BP_CHEST].pain > 3.0f;
         else ok = 0; /* an entry was added without teaching this test about it */
         CHECK(ok);
         mem_free(h);
