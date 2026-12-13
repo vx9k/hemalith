@@ -733,6 +733,44 @@ static void test_own_blood_volume(void)
     mem_free(h);
 }
 
+/* The body --bench times must exercise what its line says, or the PGO
+ * and BOLT training on --bench stops covering those paths: running, in
+ * AF, bleeding from the left leg's artery, and the same body each run. */
+static void test_bench_body(void)
+{
+    health *a = mem_alloc(sizeof *a), *b = mem_alloc(sizeof *b);
+    health_env ea = {0}, eb = {0};
+    health_bench_body(a, &ea, 7u);
+    health_bench_body(b, &eb, 7u);
+    CHECK(ea.speed > 3.0 && ea.on_ground && ea.air_temp < 5.0);
+    CHECK(a->rhythm == RHYTHM_AF);
+    /* Settled first: full of blood, at a resting pressure, no spawn transient. */
+    CHECK(fabsf(a->blood - health_blood_normal(a)) < 0.02f);
+    CHECK(a->map > 70.0f && a->map < 110.0f);
+    CHECK(a->wound_count == 1 && a->wounds[0].arterial && a->wounds[0].part == BP_LLEG);
+    live(a, &ea, 10.0);
+    live(b, &eb, 10.0);
+    CHECK(!a->dead && a->rhythm == RHYTHM_AF);
+    CHECK(a->bleed_ext > 100.0f);
+    CHECK(a->blood < health_blood_normal(a) - 0.05f);
+    CHECK(a->hr == b->hr && a->map == b->map && a->blood == b->blood && a->temp == b->temp);
+    /* --bench reuses one body for its five runs: setting it up again must
+     * start each run where the first started, whatever the last left. */
+    health_bench_body(a, &ea, 7u);
+    health_bench_body(b, &eb, 7u);
+    live(a, &ea, 2.0);
+    health_bench_body(a, &ea, 7u);
+    live(a, &ea, 5.0);
+    live(b, &eb, 5.0);
+    CHECK(a->hr == b->hr && a->map == b->map && a->blood == b->blood && a->t == b->t);
+    /* Another seed draws another body, under the same workload. */
+    health_bench_body(b, &eb, 8u);
+    CHECK(b->base.mass != a->base.mass);
+    CHECK(b->rhythm == RHYTHM_AF && b->wound_count == 1 && b->wounds[0].arterial);
+    mem_free(a);
+    mem_free(b);
+}
+
 void test_health2_all(void)
 {
     TEST_PART(test_mild_air);
@@ -751,4 +789,5 @@ void test_health2_all(void)
     TEST_PART(test_variance_shortterm);
     TEST_PART(test_vision_blur);
     TEST_PART(test_own_blood_volume);
+    TEST_PART(test_bench_body);
 }

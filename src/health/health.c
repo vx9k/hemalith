@@ -414,6 +414,19 @@ void health_settle(health *h)
     mem_free(t);
 }
 
+void health_bench_body(health *h, health_env *e, uint32_t seed)
+{
+    health_init_varied(h, seed);
+    health_settle(h);
+    health_injure(h, health_debug_find("afib"), -1);
+    health_injure(h, health_debug_find("artery"), BP_LLEG);
+    *e = (health_env){0};
+    e->speed = 4.0;
+    e->on_ground = 1;
+    e->airway = AIRWAY_AIR;
+    e->water_temp = e->air_temp = e->contact_temp = 2.0;
+}
+
 void health_init_varied(health *h, uint32_t seed)
 {
     health_init(h, seed);
