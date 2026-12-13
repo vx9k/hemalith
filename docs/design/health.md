@@ -139,6 +139,20 @@ leak at its fullest, fatal within a minute), otherwise into the chest
 (1.5 L/min). Treatment that lowers the pressure waits for the drug
 engine. Until then, rest and painkillers are what the player has.
 
+Heart failure (`hf`, 0..1) scales LV Emax by 1 − 0.5·hf. A dead wall
+remodels toward 1.2·share·dead at 1% of the gap per game hour. The
+volume the kidneys defend in `account_blood` grows by 20%·hf, and they
+fill it at the plasma refill rate. `ppv`, the pulmonary venous pressure
+smoothed over 20 s, drives breathlessness (up to 10 more breaths a
+minute between 10 and 20 mmHg). Past 12 mmHg, which is about 17 in a
+real chest (this model runs about 5 mmHg low there), lung water rises
+at 0.03 L per mmHg per game hour against the lymph's 0.04 L per game
+hour.
+
+At hf 0.75 with the volume held, `ppv` is about 11 mmHg upright, 15
+lying flat and 18 walking. Lying flat wets the lungs over game hours,
+and sitting up clears them. Healthy bodies (hf 0) never seep.
+
 Training (`fitness`, 0..1) builds at 0.1·ramp(ex, 0.45, 0.8)·(1−f)
 per game hour and fades at 0.002·f per game hour, a half-life of about
 two weeks. `ex` is the exertion relative to the current ceiling, so a
