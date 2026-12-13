@@ -355,7 +355,10 @@ thirst, hunger) run on the survival clock.
   too short for the chest wall and misses. A deep wound over the heart
   can bleed into the sac around it (tamponade): full neck veins, muffled
   heart sounds and a sinking pressure. The same needle on the belly,
-  under the breastbone, draws the blood off.
+  under the breastbone, draws the blood off. A heart attack shuts one
+  coronary artery: the wall it feeds stops squeezing and dies over
+  hours, the ECG's ST segment rises in the leads facing it, the pain
+  spreads to the arm and jaw, and VF or a slow AV node can follow.
 - **Treatment uses supplies** from a starting kit and from the world:
   leaves give plant fibre and apples, planks give sticks, two fibres make
   an improvised bandage, and two sticks and a fibre make a splint. A

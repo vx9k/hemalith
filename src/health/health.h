@@ -50,6 +50,7 @@
 #include "autonomic.h"
 #include "circulation.h"
 #include "conduction.h"
+#include "infarct.h"
 #include "inventory.h"
 #include "medbag.h"
 #include "pacer.h"
@@ -388,6 +389,11 @@ typedef struct health {
     int ptx_valve; /* ptx_valve_kind: how air gets in and out of the chest */
     float peri_ml; /* mL of blood in the pericardial sac (tamponade) */
     float peri_leak; /* mL/s/mmHg a wound in the heart's wall lets into the sac */
+    /* A heart attack (infarct.h): the shut artery, how long since it shut
+     * and since it opened again, and how much of its territory has died. */
+    int mi_artery; /* mi_artery, MI_NONE for none */
+    int mi_open; /* the clot has cleared */
+    float mi_min, mi_open_min, mi_dead;
     float apnea_time, gasp_timer;
 
     /* Metabolism and temperature. */
@@ -737,7 +743,7 @@ typedef struct {
 } health_debug_kind;
 
 extern const health_debug_kind HEALTH_DEBUG_KINDS[];
-#define HEALTH_DEBUG_COUNT 48
+#define HEALTH_DEBUG_COUNT 51
 
 /* The debug menu's targets: the seven body parts, then the six organs,
  * then the whole body. Each entry is listed under every target it fits:
@@ -834,6 +840,11 @@ float health_rearrest_rate(const health *h, float ex);
 
 /* The heart's rhythm moves no blood (VF, pulseless VT, PEA, asystole). */
 int health_heart_stopped(const health *h);
+/* Shuts one coronary artery (mi_artery) with a clot: a heart attack.
+ * Does nothing while one is still shut. */
+void health_heart_attack(health *h, int artery);
+/* mV the ST segment sits off the baseline in each of the twelve leads. */
+void health_st_leads(const health *h, float out[LEAD_COUNT]);
 /* The warning that the heart has stopped, 0..1: 0 while it pumps or once
  * the body is out; while it doesn't and the body is still awake it beats
  * at 1 Hz, about the rate the heart last had, between 0.2 and 1. */

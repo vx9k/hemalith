@@ -328,6 +328,31 @@ Cardiac tamponade:
   sac, and why a syringe or two relieves it. `src/health/circulation.c`,
   `src/health/health.c`, `tests/test_tamponade.c`.
 
+Myocardial infarction:
+
+- Keith A. Reimer, James E. Lowe, Margaret M. Rasmussen and Robert B.
+  Jennings, "The wavefront phenomenon of ischemic cell death. 1.
+  Myocardial infarct size vs duration of coronary occlusion in dogs",
+  *Circulation* 56(5):786–794, 1977.
+  <https://doi.org/10.1161/01.cir.56.5.786>. Read through the abstract.
+  No necrosis before about 20 minutes, then a wavefront from the inner
+  wall outward: 38% of the territory at 40 minutes, 57% at 3 hours, 71%
+  at 6 and 85% at 24, which `infarct_necrosis` follows.
+  `src/health/infarct.c`, `tests/test_infarct.c`.
+- Marcus A. DeWood, Julius Spores, Robert Notske et al., "Prevalence of
+  total coronary occlusion during the early hours of transmural
+  myocardial infarction", *New England Journal of Medicine*
+  303(16):897–902, 1980. <https://doi.org/10.1056/NEJM198010163031601>.
+  Read through the abstract. 87% of infarct arteries were totally shut
+  within 4 hours of the onset and 65% at 12–24 hours: the rate at which
+  an artery opens on its own (`infarct_reopen_rate`).
+  `src/health/infarct.c`, `tests/test_infarct.c`.
+- The territories' shares of the left ventricle, the ST pattern each
+  shows across the twelve leads with its reciprocal changes, the RCA's
+  supply of the AV node and the first hour's VF risk of about one in ten
+  are textbook values, not taken from one paper; they are tuned, and
+  marked so in `src/health/infarct.c`.
+
 ### Body: the skeleton
 
 - Paolo de Leva, "Adjustments to Zatsiorsky-Seluyanov's segment inertia

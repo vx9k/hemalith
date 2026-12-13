@@ -532,6 +532,42 @@ static void ptx_tear(health *h)
     if (h->ptx_valve == PTX_NONE && frand(h) < 0.2f) h->ptx_valve = PTX_VALVE;
 }
 
+/* mV of injury current the shut artery's territory shows on its leads:
+ * it rises over the first minutes, holds while the artery stays shut and
+ * eases as the dead wall stops carrying it (days); once the artery
+ * opens it settles within an hour or two. */
+static float mi_st(const health *h)
+{
+    if (h->mi_artery == MI_NONE) return 0.0f;
+    const float shut = h->mi_min - (h->mi_open ? h->mi_open_min : 0.0f);
+    const float st = 0.25f * ramp(shut, 0.0f, 10.0f) * (1.0f - 0.7f * ramp(shut, 720.0f, 4320.0f));
+    return h->mi_open ? st * expf(-h->mi_open_min / 30.0f) + 0.03f * h->mi_dead : st;
+}
+
+/* The shut artery's ischaemic, still living muscle: it doesn't squeeze. */
+static int mi_shut(const health *h) { return h->mi_artery != MI_NONE && !h->mi_open; }
+
+/* A shut artery's living muscle stops squeezing; the RCA's also feeds
+ * most of the right ventricle. */
+static void mi_squeeze(const health *h, circ_input *ci)
+{
+    if (!mi_shut(h)) return;
+    ci->emax_l *= 1.0f - 0.8f * infarct_share(h->mi_artery) * (1.0f - h->mi_dead);
+    if (h->mi_artery == MI_RCA) ci->emax_r *= 0.7f;
+}
+
+/* /s hazard of VF from a shut artery (infarct.c). */
+static float mi_vf(const health *h) { return mi_shut(h) ? infarct_vf_rate(h->mi_min) : 0.0f; }
+
+void health_st_leads(const health *h, float out[LEAD_COUNT])
+{
+    infarct_st(h->mi_artery, mi_st(h), out);
+    /* A heart starved everywhere (demand, not a clot) lowers ST in most
+     * leads and lifts it in aVR. */
+    const float d = h->ischemia > 1.0f ? 0.08f * minf(h->ischemia, 3.0f) : 0.0f;
+    for (int i = 0; i < LEAD_COUNT; i++) out[i] += i == LEAD_AVR ? 0.6f * d : (i == LEAD_V1 ? 0.0f : -d);
+}
+
 /* A wound through the heart's wall: g is mL/s per mmHg of the right
  * ventricle's pressure, so 0.02 bleeds about 10 mL a minute into the sac
  * from a resting heart. */
@@ -562,6 +598,9 @@ static void chest_injury(health *h, float s)
         /* A blow hard enough to bruise the heart can split its thin
          * right ventricle. */
         if (frand(h) < 0.3f * ramp(s, 0.7f, 1.3f)) heart_hole(h, 0.005f + 0.02f * frand(h));
+        /* Or tear the lining of the artery just under the breastbone, the
+         * LAD, and shut it: a heart attack from a blow. */
+        if (frand(h) < 0.05f * ramp(s, 0.7f, 1.3f)) health_heart_attack(h, MI_LAD);
     }
     if (s > 0.8f) p->internal += 30.0f * (s - 0.8f) / 0.2f * frand(h);
 }
@@ -1644,7 +1683,12 @@ static float ecg_qrst(float t, float apd, int wide, float st_shift)
  * taken at the sample times as the circuit reached them); the ECG draws a
  * complex for each activation the conduction system fired. */
 /* mV the ST segment sits off the baseline: an ischaemic heart's falls. */
-static float ecg_st(const health *h) { return h->ischemia > 1.0f ? -0.08f * minf(h->ischemia, 3.0f) : 0.0f; }
+static float ecg_st(const health *h)
+{
+    float leads[LEAD_COUNT] = {0};
+    health_st_leads(h, leads);
+    return leads[LEAD_II]; /* the monitor's lead */
+}
 
 static void write_samples(health *h, const health_env *e, double dt, const float *art_s, const float *pleth_s, int ns)
 {
@@ -2440,6 +2484,17 @@ static void step_parts(health *h, const health_env *e, double dt, float gh, int 
      * hypertensive crisis. */
     h->part[BP_CHEST].pain += 3.0f * h->pneumothorax + 6.0f * ramp(h->ischemia, 0.8f, 2.5f) +
                               (health_cpr_pumping(h) ? 5.0f : 0.0f);
+    /* A heart attack's crushing pain for its first hours,
+     * spreading down the left arm and to the jaw, or for the bottom wall
+     * into the upper belly. */
+    if (mi_shut(h) && h->mi_min < 720.0f) {
+        h->part[BP_CHEST].pain += 6.0f;
+        if (h->mi_artery == MI_RCA) h->part[BP_ABDOMEN].pain += 2.5f;
+        else {
+            h->part[BP_LARM].pain += 3.0f;
+            h->part[BP_HEAD].pain += 2.0f;
+        }
+    }
     h->part[BP_HEAD].pain += minf(4.0f, h->ich * 0.15f) + (h->confusion > 0.0f ? 1.5f : 0.0f) +
                              3.0f * ramp(h->sbp, 180.0f, 230.0f);
     float sum2 = 0.0f;
@@ -3134,6 +3189,9 @@ static void step_arrhythmia(health *h, int airway, float fdt, float beta)
     /* Ischaemia of the AV node, hyperkalaemia and deep cold block conduction. */
     float block = 2e-4f * maxf(0.0f, h->ischemia - 1.0f) + 1e-3f * maxf(0.0f, h->potassium - 7.0f) +
                   (h->temp < 30.0f ? 3e-4f : 0.0f);
+    /* The RCA feeds the AV node in most hearts: a bottom-wall attack
+     * often blocks it for its first hours. */
+    if (mi_shut(h)) block += infarct_block_rate(h->mi_artery, h->mi_min);
     float to_af = 0.0f, to_vt = 0.0f, to_vf = 0.0f, to_block = 0.0f, to_sinus = 0.0f, to_stop = 0.0f;
     float to_avb1 = 0.0f, to_wenck = 0.0f, to_mobitz = 0.0f, to_flutter = 0.0f, to_svt = 0.0f;
     /* An accessory pathway passes fast atrial rhythms nearly unfiltered:
@@ -3321,6 +3379,40 @@ static void step_tension(health *h, float fdt)
  * hundred mL into pressure the heart can't fill against. A small hole
  * clots over a quarter of an hour or so, faster while the sac's
  * pressure holds it shut; the sac takes the blood back over days. */
+/* A coronary artery shut by a clot (infarct.c): the muscle it feeds
+ * stops squeezing at once and starts dying after twenty minutes, from
+ * the inside out, until the artery opens again; what has died is scar.
+ * Without a hospital nothing opens it but the body's own clot-dissolving
+ * system: about one artery in eight is open again at four hours and a
+ * third by a day (DeWood et al. 1980, CREDITS.md). The opened territory
+ * is stunned and recovers over hours. */
+static void step_infarct(health *h, float fdt)
+{
+    if (h->mi_artery == MI_NONE) return;
+    const float share = infarct_share(h->mi_artery);
+    h->mi_min += fdt / 60.0f;
+    if (h->mi_open) {
+        h->mi_open_min += fdt / 60.0f;
+    } else {
+        h->mi_dead = maxf(h->mi_dead, infarct_necrosis(h->mi_min));
+        if (frand(h) < fdt * infarct_reopen_rate()) {
+            h->mi_open = 1;
+            h->stun = maxf(h->stun, 0.8f * share * (1.0f - h->mi_dead));
+            health_log(h, "The blocked artery has opened again");
+        }
+    }
+    h->scar = maxf(h->scar, share * h->mi_dead);
+}
+
+void health_heart_attack(health *h, int artery)
+{
+    if (h->dead || artery <= MI_NONE || artery >= MI_COUNT || mi_shut(h)) return;
+    h->mi_artery = artery;
+    h->mi_open = 0;
+    h->mi_min = h->mi_open_min = h->mi_dead = 0.0f;
+    health_log(h, "Heart attack: %s", infarct_name(artery));
+}
+
 static void step_tamponade(health *h, float fdt)
 {
     if (h->peri_leak > 0.0f) {
@@ -3853,6 +3945,7 @@ void health_step(health *h, const health_env *e, double dt)
      * al. 1996, CREDITS.md); scar not at all. */
     emax *= (1.0f - 0.45f * h->stun) * (1.0f - h->scar);
     ci.emax_l = ci.emax_r = emax;
+    mi_squeeze(h, &ci);
     /* Resistance: the nerves; adrenaline (alpha tightens at pressor
      * levels, beta-2 opens vessels, mostly the muscles', so a fright's
      * diastolic pressure falls); sepsis and long shock slacken it; a hot
@@ -4037,7 +4130,7 @@ void health_step(health *h, const health_env *e, double dt)
             h->organ[ORG_HEART] = maxf(0.0f, h->organ[ORG_HEART] - 0.0015f * (h->ischemia - 1.5f) * fdt);
         float vf = (h->ischemia > 3.0f ? 0.1f * (h->ischemia - 3.0f) : 0.0f) + (h->temp < 28.0f ? 0.05f : 0.0f) +
                    (h->organ[ORG_KIDNEYS] < 0.05f ? 0.01f : 0.0f) + 0.01f * maxf(0.0f, h->potassium - 7.5f) +
-                   health_rearrest_rate(h, ex) + 0.001f * h->scar;
+                   health_rearrest_rate(h, ex) + 0.001f * h->scar + mi_vf(h);
         step_strain(h, ex, fdt);
         /* Stunning wears off over a day or two (Kern et al. 1996). The
          * spell after a code passes in a couple of game hours of rest,
@@ -4077,6 +4170,7 @@ void health_step(health *h, const health_env *e, double dt)
     step_breathing(h, e, arrest, awake, vo2_frac, hb, dt);
     step_tension(h, (float)dt);
     step_tamponade(h, (float)dt);
+    step_infarct(h, (float)dt);
 
     step_brain(h, cao2_rel, dehyd, dt);
 
@@ -4286,6 +4380,9 @@ const health_debug_kind HEALTH_DEBUG_KINDS[HEALTH_DEBUG_COUNT] = {
     {"lightning", "Lightning strike", HDBG_SYSTEMIC, BP_LARM, -1},
     {"tension-ptx", "Tension pneumothorax", HDBG_SYSTEMIC, BP_CHEST, ORG_LUNGS},
     {"tamponade", "Stab into the heart (tamponade)", HDBG_SYSTEMIC, BP_CHEST, -1}, /* Heart's page is full */
+    {"mi-lad", "Heart attack, front wall (LAD)", HDBG_SYSTEMIC, BP_CHEST, -1},
+    {"mi-rca", "Heart attack, bottom wall (RCA)", HDBG_SYSTEMIC, BP_CHEST, -1},
+    {"mi-lcx", "Heart attack, side wall (LCx)", HDBG_SYSTEMIC, BP_CHEST, -1},
 };
 
 int health_debug_find(const char *name)
@@ -4417,6 +4514,9 @@ void health_injure(health *h, int kind, int part)
         h->peri_leak = maxf(h->peri_leak, 0.05f);
         health_log(h, "Debug: stab into the heart");
         break;
+    case 48: health_heart_attack(h, MI_LAD); break; /* mi-lad */
+    case 49: health_heart_attack(h, MI_RCA); break; /* mi-rca */
+    case 50: health_heart_attack(h, MI_LCX); break; /* mi-lcx */
     default: break;
     }
 }
@@ -4697,6 +4797,9 @@ int health_organ_status(const health *h, int organ, char *buf, size_t n)
         } else if (h->rhythm == RHYTHM_SVT) {
             s = "racing (SVT)";
             sev = sev > 2 ? sev : 2;
+        } else if (mi_shut(h)) {
+            s = h->mi_artery == MI_LAD ? "INFARCT: LAD" : h->mi_artery == MI_RCA ? "INFARCT: RCA" : "INFARCT: LCx";
+            sev = 3;
         } else if (h->ischemia > 1.0f) {
             s = "ischaemic";
             sev = sev > 2 ? sev : 2;
@@ -4821,6 +4924,11 @@ static const wire_field HEALTH_FIELDS[] = {
     WIRE_I32R(health, ptx_valve, PTX_NONE, PTX_VENTED),
     H(peri_ml),
     H(peri_leak),
+    WIRE_I32R(health, mi_artery, MI_NONE, MI_COUNT - 1),
+    WIRE_I32R(health, mi_open, 0, 1),
+    H(mi_min),
+    H(mi_open_min),
+    H(mi_dead),
     H(apnea_time),
     H(gasp_timer),
     H(power),
