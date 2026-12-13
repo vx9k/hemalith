@@ -105,12 +105,17 @@ static double outside(const circ_input *in, int i)
 
 /* Emptied below its unstressed volume, a vessel can't keep its round
  * section: a slight pull from inside buckles the wall and it flattens,
- * giving its blood up instead of sucking more in (Shapiro 1977's
- * collapsible tube, see CREDITS.md). The pressure inside levels off this
- * far below the pressure around it, approached exponentially so that the
- * slope at v0 is still 1/C. A linear law let a bled-out circuit pull its
- * veins tens of mmHg below the air. */
-#define P_COLLAPSE 2.0
+ * giving its blood up instead of sucking more in (Shapiro 1977, see
+ * CREDITS.md). A linear law let a bled-out circuit pull its veins tens of
+ * mmHg below the air.
+ *
+ * The shape below v0 is not Shapiro's tube law. Its collapsed branch,
+ * -K_p((v/v0)^-3/2 - 1), with K_p set so its slope at v0 is this
+ * compartment's 1/C, is stiffer than the linear law (a whole bed's C is
+ * not one tube's): it pulled a bled-out body's gut veins to -22 mmHg.
+ * Instead the pressure levels off a tuned P_COLLAPSE below the pressure
+ * around it, approached exponentially so the slope at v0 stays 1/C. */
+#define P_COLLAPSE 2.0 /* mmHg: tuned, not measured */
 
 static double collapse(double s, double c) { return P_COLLAPSE * expm1(s / (c * P_COLLAPSE)); }
 
@@ -129,10 +134,11 @@ static double vessel_pressure(const circ *c, int i, double v, double v0)
 }
 
 /* How open a vessel is to flow: a flattening vessel's section shrinks with
- * its volume, and a tube's resistance grows as the inverse square of its
- * section (Poiseuille), so an emptied vein chokes the flow through it.
- * That is why the return to the heart stops growing once the great veins
- * collapse (Shapiro 1977). */
+ * its volume, and a round tube's resistance grows as the inverse square of
+ * its section (Poiseuille), so an emptied vein chokes the flow through it
+ * and the return to the heart stops growing once the great veins
+ * collapse. The square is a round tube's scaling, kept for the flattened
+ * one, whose resistance rises faster still. */
 static double open_frac(double v, double v0)
 {
     if (v >= v0) return 1.0;

@@ -32,10 +32,14 @@ no creatures hunting it, until a mode with a body resumes it where it
 stood. Adrenaline speeds the heart only into the headroom left below
 its top rate, so a fright on a run adds about 20 bpm rather than
 pinning the maximum. A vessel drained below its unstressed volume
-flattens instead of sucking (#125): its pressure levels off 2 mmHg
-below the pressure around it, and its resistance grows as its section
-shrinks, so a collapsed vena cava chokes the return. Lying down, no
-vessel gets that empty before class IV, and the classes are unchanged.
+flattens instead of sucking (#125): its pressure levels off a tuned
+2 mmHg below the pressure around it, and its resistance grows as its
+section shrinks, so a collapsed vena cava chokes the return. That is
+not only a drained circuit's: standing at rest the vena cava already
+sits at about 0.94 of its unstressed volume, so it passes about an
+eighth less on every beat, which the reflex absorbs (the resting
+pressure is unchanged). Lying down, no vessel gets that empty before
+class IV, and the classes are unchanged.
 Standing, the collapse is not what empties the heart after a fifth of
 the blood is gone: the gut's veins sit 20 cm below it with nothing
 around them, so they must hold about 16 mmHg (half a litre more) to

@@ -69,10 +69,11 @@ static void test_crisis(void)
     int alert = 0;
     /* The pressure swings 180-225 over ~10 s as the reflex fights it, and
      * the headache follows each beat's systolic, so the headache and the
-     * warning are looked for over the first half minute, not at one
-     * instant of the swing. */
+     * warning are looked for over the last full swing before 30 s, not at
+     * one instant of it: the headache is still there 20 s in. */
     for (int i = 0; i < 30 * 60; i++) {
         health_step(a, &e, 1.0 / 60.0);
+        if (i < 20 * 60) continue;
         head = fmaxf(head, a->part[BP_HEAD].pain);
         if (i % 60 == 0) alert |= has_alert(a, "Hypertensive crisis");
     }
