@@ -27,7 +27,8 @@
  * - Injuries: bruising, sprains, closed and open fractures, dislocated
  *   shoulders and elbows, cuts (venous or arterial) that clot or keep
  *   bleeding, abrasions, internal bleeding, concussion and intracranial
- *   bleeding, pneumothorax, crush injury and crush syndrome, wound
+ *   bleeding, pneumothorax (and its tension form, which a needle
+ *   vents), crush injury and crush syndrome, wound
  *   contamination, infection and sepsis.
  * - Resuscitation: an automated defibrillator's pads on the chest watch
  *   the rhythm and shock ventricular fibrillation and pulseless VT by
@@ -158,9 +159,10 @@ enum {
     TREAT_PACE_MORE = (int)TREAT_DEFIB_SET + DEFIB_POSITIONS, /* the pacer's current one step up */
     TREAT_PACE_LESS,                                           /* and down */
     TREAT_PACE_FASTER,                                         /* its rate one step up */
-    TREAT_PACE_SLOWER                                          /* and down */
+    TREAT_PACE_SLOWER,                                         /* and down */
+    TREAT_DECOMPRESS /* a needle through the chest wall, to let trapped air out */
 };
-#define TREAT_COUNT ((int)TREAT_PACE_SLOWER + 1)
+#define TREAT_COUNT ((int)TREAT_DECOMPRESS + 1)
 
 typedef struct {
     uint8_t part, kind, bandage, arterial;
@@ -265,6 +267,11 @@ typedef struct {
     float interval; /* s of compressions the AED waits out before it analyses again */
     double t0;      /* s, when it last started: the strokes' phase */
 } cpr_state;
+
+/* A pneumothorax's leak. A flap of torn lung that lets air into the
+ * chest with every breath and none back out (a tension pneumothorax), or
+ * a needle through the chest wall that lets it out. */
+typedef enum { PTX_NONE, PTX_VALVE, PTX_VENTED } ptx_valve_kind;
 
 /* What the rest of the game tells the body each step. */
 /* Individual constitution, drawn once per body (health_init_varied) from
@@ -377,6 +384,8 @@ typedef struct health {
     float pao2, sao2, spo2_shown, paco2, etco2;
     float lung_water;                 /* L aspirated */
     float pneumothorax;               /* 0..1 lung collapsed */
+    float ptx_tension; /* mmHg trapped air holds the chest above its normal pressure */
+    int ptx_valve; /* ptx_valve_kind: how air gets in and out of the chest */
     float apnea_time, gasp_timer;
 
     /* Metabolism and temperature. */
@@ -726,7 +735,7 @@ typedef struct {
 } health_debug_kind;
 
 extern const health_debug_kind HEALTH_DEBUG_KINDS[];
-#define HEALTH_DEBUG_COUNT 46
+#define HEALTH_DEBUG_COUNT 47
 
 /* The debug menu's targets: the seven body parts, then the six organs,
  * then the whole body. Each entry is listed under every target it fits:

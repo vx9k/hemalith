@@ -175,7 +175,8 @@ drop what you are holding.
 button or its key: B bandage, S splint, D disinfect, P painkiller, A
 antibiotics, C cool a burn, X reduce a dislocation, N adrenaline
 injector, J shock (the AED's override, or a manual charge), M morphine,
-O naloxone spray, L a drink of spirits, and G to put the defibrillator
+O naloxone spray, L a drink of spirits, V needle decompression of the
+chest, and G to put the defibrillator
 vest on or take it off. Worn, the vest's monitor-defibrillator fills the
 panel's right-hand column: its screen shows the pads' ECG, pressure,
 oximetry and capnography. [ and ] turn its knob through off, monitor,
@@ -346,7 +347,12 @@ thirst, hunger) run on the survival clock.
   internal bleeding, concussion (with blurred and double vision while
   the confusion lasts) and bleeding inside the skull,
   pneumothorax, crush injury and crush syndrome, burns, frostbite,
-  infection and sepsis.
+  infection and sepsis. About one rib-torn lung in five becomes a tension
+  pneumothorax: each breath traps more air in the chest until it
+  squeezes the heart (full neck veins, then the windpipe pushed aside,
+  falling pressure, then an arrest). A needle from the medical bag (V in
+  the panel) lets the air out, though about a third of the time it is
+  too short for the chest wall and misses.
 - **Treatment uses supplies** from a starting kit and from the world:
   leaves give plant fibre and apples, planks give sticks, two fibres make
   an improvised bandage, and two sticks and a fibre make a splint. A

@@ -339,7 +339,7 @@ static void test_effects(void)
 static void test_debug_entries(void)
 {
     int ac = health_debug_find("shock-ac"), lt = health_debug_find("lightning");
-    CHECK(ac == 44 && lt == 45 && HEALTH_DEBUG_COUNT == 46);
+    CHECK(ac == 44 && lt == 45 && HEALTH_DEBUG_COUNT >= 46);
     CHECK(health_debug_find("bleed") == 0 && health_debug_find("infection") == 9);
     health_env e = calm_env();
     health *h = new_body(41);

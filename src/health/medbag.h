@@ -8,7 +8,7 @@
 
 #include <stdint.h>
 
-enum { MB_VEST, MB_COMPRESSOR, MB_COUNT };
+enum { MB_VEST, MB_COMPRESSOR, MB_NEEDLE, MB_COUNT }; /* MB_NEEDLE: a decompression needle */
 
 typedef struct {
     uint32_t used[MB_COUNT]; /* times each was taken */

@@ -47,6 +47,19 @@ wide beat. That carries a complete heart block at the chosen rate. Every
 pulse twitches the chest and hurts, and nothing captures in VF or
 asystole.
 
+About one rib-torn lung in five tears into a flap that lets air into the
+chest and none back out (#189). Each breath then takes the lung further
+down, to half of what the lungs do, and after that raises the pressure
+in the chest by about 1 mmHg per resting minute of breathing, faster for
+a body breathing hard. The pressure squeezes the heart's filling and the
+other lung. As in patients who breathe on their own, distress and falling
+oxygen come first: the neck veins fill past 6 mmHg, the windpipe is
+pushed aside past 15, and the pressure falls only late. Untreated, the
+heart stops after about twenty minutes. A needle through the chest wall
+(V in the panel) vents it within seconds, unless it misses (about a
+third of chests are thicker than the needle is long). Into a sound chest
+it lets air in.
+
 Creative and spectator freeze the body as it was: no step, no falls,
 no creatures hunting it, until a mode with a body resumes it where it
 stood. Adrenaline speeds the heart only into the headroom left below
