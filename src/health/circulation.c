@@ -165,6 +165,23 @@ typedef struct {
  * releases substances that tighten them further. Pulmonary pressure
  * hardly rises until a quarter to a third is blocked and climbs steeply
  * past half (McIntyre and Sasahara 1971, CREDITS.md). */
+/* mL/s through an open valve: a healthy one is a small resistance. A
+ * stenosed one's opening shrinks to 1 - s of its area, and flow through
+ * an orifice goes as its area times the root of the pressure across it
+ * (Gorlin and Gorlin 1951, CREDITS.md): k is the constant times the
+ * healthy area in cm^2, so severe aortic stenosis (s 0.8) is 0.7 cm^2. */
+static double valve_flow(double dp, double r, double k, float s)
+{
+    if (dp <= 0.0) return 0.0;
+    const double q = dp / r;
+    return s > 0.0f ? fmin(q, k * fmax(1.0 - (double)s, 0.02) * sqrt(dp)) : q;
+}
+
+/* mL/s back through a shut valve that leaks: k is the constant times the
+ * leaking orifice's area (0.5 cm^2 aortic, 1 mitral, a flail leaflet, at the worst,
+ * beyond what echo calls severe). */
+static double leak_flow(double dp, double k) { return dp > 0.0 && k > 0.0 ? k * sqrt(dp) : 0.0; }
+
 static double pulm_r(float block)
 {
     const double b = fmin(fmax((double)block, 0.0), 0.95);
@@ -226,9 +243,11 @@ static void derive(const circ *c, const circ_input *in, const double *v, double 
     MOVE(CC_PA, CC_PV, (p[CC_PA] - p[CC_PV]) / (R_PULM * pulm_r(in->pulm_block)));
     MOVE(CC_PV, CC_LA, (p[CC_PV] - p[CC_LA]) / R_PV_LA * open_frac(v[CC_PV], v0e[CC_PV]));
     /* Left heart. */
-    MOVE(CC_LA, CC_LV, fmax(0.0, p[CC_LA] - p[CC_LV]) / R_AV_VALVE);
-    fo->q_aov = fmax(0.0, p[CC_LV] - p[CC_AO]) / R_SL_VALVE;
+    MOVE(CC_LA, CC_LV, valve_flow(p[CC_LA] - p[CC_LV], R_AV_VALVE, 37.7 * 5.0, in->valve[CV_MS]));
+    fo->q_aov = valve_flow(p[CC_LV] - p[CC_AO], R_SL_VALVE, 44.3 * 3.5, in->valve[CV_AS]);
     MOVE(CC_LV, CC_AO, fo->q_aov);
+    MOVE(CC_AO, CC_LV, leak_flow(p[CC_AO] - p[CC_LV], 44.3 * 0.5 * (double)in->valve[CV_AR]));
+    MOVE(CC_LV, CC_LA, leak_flow(p[CC_LV] - p[CC_LA], 37.7 * 1.0 * (double)in->valve[CV_MR]));
     MOVE(CC_AO, CC_AA, (p[CC_AO] - p[CC_AA]) / R_AO_AA);
     /* The coronary arteries fill mostly in diastole: contracting muscle
      * squeezes the vessels running through it. */

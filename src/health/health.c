@@ -3517,6 +3517,9 @@ static void aorta_tear(health *h, int type)
         h->ad_arm = type == AD_TYPE_B || frand(h) < 0.5f ? BP_LARM : BP_RARM;
     health_log(h, "A tearing pain rips through the chest into the back");
     if (type == AD_TYPE_A && frand(h) < 0.1f) health_heart_attack(h, MI_RCA);
+    /* A type A tear that reaches the root unhinges the aortic valve's
+     * cusps in about half (Hagan et al. 2000, CREDITS.md). */
+    if (type == AD_TYPE_A && frand(h) < 0.5f) h->valve[CV_AR] = maxf(h->valve[CV_AR], 0.5f);
 }
 
 /* A burst type A floods the sac around the heart (tamponade) or the
@@ -3638,6 +3641,9 @@ static void step_infarct(health *h, float fdt)
         h->mi_open_min += fdt / 60.0f;
     } else {
         h->mi_dead = maxf(h->mi_dead, infarct_necrosis(h->mi_min));
+        /* The mitral valve's posterior papillary muscle hangs from the
+         * right or circumflex artery's wall: dead, it lets the valve leak. */
+        if (h->mi_artery != MI_LAD) h->valve[CV_MR] = maxf(h->valve[CV_MR], 0.6f * ramp(h->mi_dead, 0.3f, 1.0f));
         if (frand(h) < fdt * infarct_reopen_rate()) {
             h->mi_open = 1;
             h->stun = maxf(h->stun, 0.8f * share * (1.0f - h->mi_dead));
@@ -3976,6 +3982,15 @@ static void spend_sa_reserve(health *h, float sa, float fdt)
     else h->sa_reserve = minf(1.0f, h->sa_reserve + fdt / 120.0f);
 }
 
+/* The worst diseased valve past a third, or -1. */
+static int valve_worst(const health *h)
+{
+    int worst = -1;
+    for (int v = 0; v < CV_COUNT; v++)
+        if (h->valve[v] > 0.3f && (worst < 0 || h->valve[v] > h->valve[worst])) worst = v;
+    return worst;
+}
+
 /* Heart failure. A wall that died in an infarct leaves the rest to
  * stretch and thin over the following weeks (remodelling), so a large
  * infarct grows into failure over game days; a body can also start with
@@ -3991,7 +4006,8 @@ static void step_failure(health *h, float gh, float fdt)
     const float remodel = 1.2f * infarct_share(h->mi_artery) * h->mi_dead;
     if (h->hf < remodel) h->hf += (remodel - h->hf) * minf(1.0f, 0.01f * gh);
     h->ppv = lag(h->ppv, h->cv.p[CC_PV], (double)fdt, 20.0);
-    if (h->hf > 0.0f) h->lung_water += 0.03f * maxf(0.0f, h->ppv - 12.0f) * gh;
+    const int diseased = h->hf > 0.0f || h->valve[CV_AS] + h->valve[CV_AR] + h->valve[CV_MS] + h->valve[CV_MR] > 0.0f;
+    if (diseased) h->lung_water += 0.03f * maxf(0.0f, h->ppv - 12.0f) * gh;
 }
 
 /* Training: work past ~half of VO2max builds fitness over a few game
@@ -4335,6 +4351,8 @@ void health_step(health *h, const health_env *e, double dt)
     ci.peri_ml = h->peri_ml;
     ci.peri_leak = h->peri_leak;
     ci.pulm_block = h->pe;
+    _Static_assert(sizeof ci.valve == sizeof h->valve, "health's valves are the circuit's");
+    memcpy(ci.valve, h->valve, sizeof ci.valve);
     aorta_beds(h, &ci);
     if (health_cpr_pumping(h)) {
         ci.cpr_p = CPR_MMHG_PER_CM * health_cpr_depth_cm(h->cpr.depth);
@@ -4739,6 +4757,10 @@ const health_debug_kind HEALTH_DEBUG_KINDS[HEALTH_DEBUG_COUNT] = {
     {"long-qt", "Low potassium, magnesium (long QT)", HDBG_SYSTEMIC, BP_HEAD, ORG_KIDNEYS}, /* Heart's page is full */
     {"trained", "Weeks of training", HDBG_SYSTEMIC, BP_CHEST, ORG_LUNGS},
     {"heart-failure", "Heart failure", HDBG_SYSTEMIC, BP_CHEST, ORG_LUNGS},
+    {"aortic-stenosis", "Aortic stenosis (severe)", HDBG_SYSTEMIC, BP_CHEST, ORG_LUNGS},
+    {"aortic-leak", "Aortic regurgitation", HDBG_SYSTEMIC, BP_CHEST, ORG_LUNGS},
+    {"mitral-stenosis", "Mitral stenosis (severe)", HDBG_SYSTEMIC, BP_CHEST, ORG_LUNGS},
+    {"mitral-leak", "Mitral regurgitation", HDBG_SYSTEMIC, BP_CHEST, ORG_LUNGS},
 };
 
 int health_debug_find(const char *name)
@@ -4881,6 +4903,13 @@ void health_injure(health *h, int kind, int part)
         h->dvt = maxf(h->dvt, 0.6f);
         h->dvt_leg = BP_LLEG;
         health_log(h, "Debug: clot in the left leg's deep veins");
+        break;
+    case 58: /* aortic-stenosis, aortic-leak, mitral-stenosis, mitral-leak */
+    case 59:
+    case 60:
+    case 61:
+        h->valve[kind - 58] = 0.8f;
+        health_log(h, "Debug: a diseased valve");
         break;
     case 57: /* heart-failure: a weak ventricle, the salt and water it holds already held */
         h->hf = maxf(h->hf, 0.75f);
@@ -5213,6 +5242,11 @@ int health_organ_status(const health *h, int organ, char *buf, size_t n)
         } else if (h->hf > 0.3f) {
             s = "failing";
             sev = sev > 2 ? sev : 2;
+        } else if (valve_worst(h) >= 0) {
+            static const char *const LESION[CV_COUNT] = {"aortic stenosis", "aortic leak", "mitral stenosis",
+                                                         "mitral leak"};
+            s = LESION[valve_worst(h)];
+            sev = sev > 1 ? sev : 1;
         } else if (h->strain > 4.0f) {
             s = "strained";
             sev = sev > 1 ? sev : 1;
@@ -5388,6 +5422,10 @@ static const wire_field HEALTH_FIELDS[] = {
     H(tdp_due),
     H(fitness),
     H(hf),
+    H(valve[0]),
+    H(valve[1]),
+    H(valve[2]),
+    H(valve[3]),
     H(ppv),
     H(brain_o2),
     H(ich),

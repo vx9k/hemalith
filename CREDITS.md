@@ -400,6 +400,15 @@ Myocardial infarction:
   crisis, how far the flap lowers an arm's pressure and where a burst
   goes are tuned. `src/health/aorta.c`, `src/health/health.c`,
   `tests/test_aorta.c`.
+- Flow through a narrowed or leaking valve going as the orifice's area
+  times the root of the pressure across it, with the constants 44.3 and
+  37.7, is the Gorlin formula: Richard Gorlin and S. G. Gorlin,
+  "Hydraulic formula for calculation of the area of the stenotic mitral
+  valve, other cardiac valves, and central circulatory shunts. I",
+  *American Heart Journal* 41(1):1–29, 1951.
+  <https://doi.org/10.1016/0002-8703(51)90002-6>. The healthy and
+  regurgitant areas are textbook values. `src/health/circulation.c`,
+  `tests/test_valves.c`.
 - Fluid seeping into the lungs once the pressure in the left atrium
   passes a threshold near the plasma's oncotic pressure, and then rising
   with it, follows Arthur C. Guyton and Alan W. Lindsey, "Effect of
