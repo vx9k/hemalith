@@ -139,6 +139,15 @@ leak at its fullest, fatal within a minute), otherwise into the chest
 (1.5 L/min). Treatment that lowers the pressure waits for the drug
 engine. Until then, rest and painkillers are what the player has.
 
+Training (`fitness`, 0..1) builds at 0.1·ramp(ex, 0.45, 0.8)·(1−f)
+per game hour and fades at 0.002·f per game hour, a half-life of about
+two weeks. `ex` is the exertion relative to the current ceiling, so a
+fixed pace gives less as fitness rises. Full fitness slows the
+intrinsic resting cycle by a fifth (`ans.t0`), raises left-ventricular
+Emax by a fifth, and raises VO2max and critical power by 15%
+(`aero_gain`). At rest the pulse goes from 72 to 59 bpm and the stroke
+volume from 58 to 67 mL.
+
 Potassium and magnesium fall with diarrhoea (0.05 and 0.008 mmol/L
 per game hour), vomiting (0.15 mmol/L of potassium each time) and drink
 (magnesium through the kidneys). A meal restores them over hours, and

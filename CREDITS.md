@@ -400,6 +400,15 @@ Myocardial infarction:
   crisis, how far the flap lowers an arm's pressure and where a burst
   goes are tuned. `src/health/aorta.c`, `src/health/health.c`,
   `tests/test_aorta.c`.
+- Training's fade, a half-time of about two weeks without exercise, and
+  the gains it undoes (a slower resting heart, a larger stroke volume, a
+  higher VO2max), follow Edward F. Coyle, Wade H. Martin III, David R.
+  Sinacore, Michael J. Joyner, James M. Hagberg and John O. Holloszy,
+  "Time course of loss of adaptations after stopping prolonged intense
+  endurance training", *Journal of Applied Physiology* 57(6):1857–1864,
+  1984. <https://pubmed.ncbi.nlm.nih.gov/6511559/>. The sizes are
+  textbook values, and the rates are compressed to the game's days.
+  `src/health/health.c`, `tests/test_training.c`.
 - Low potassium as a cause of torsades de pointes, through the IKr
   current that ends the action potential, follows Tianhua Yang and Dan
   M. Roden, "Extracellular potassium modulation of drug block of IKr:
