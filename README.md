@@ -217,6 +217,12 @@ antiseptic runs out, or warm you up as a drink: alcohol opens the skin's
 vessels, so heat leaves faster in the cold; it dulls pain, sways and
 blurs the view, makes you vomit past ~2 g/L (and breathe it in if you are out
 cold), and days of heavy drinking halve the painkiller the liver takes.
+Hard exercise (past about half your aerobic ceiling) trains you over a
+few game days: the resting pulse falls by up to a fifth, each beat moves
+more blood, and the ceiling rises by a sixth, so a pace that once soured
+your legs becomes one you can hold. Each day at the same pace gives less,
+and without hard work fitness fades with a half-life of about two weeks.
+The heart's status reads "trained" past half.
 Diarrhoea, vomiting and drink waste potassium and magnesium, and meals
 win them back. Run low, they stretch the heart's QT interval (the
 twelve-lead prints the QTc and calls a long one). Past about half a
