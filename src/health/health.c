@@ -1857,7 +1857,7 @@ static int arrest_cause(const health *h, int airway)
     if (h->temp < 30.0f) return DEATH_HYPOTHERMIA;
     if (h->temp > 41.5f) return DEATH_HYPERTHERMIA;
     if (dehydration(h) > 0.12f) return DEATH_DEHYDRATION;
-    if (h->lung_water > 0.3f) return DEATH_DROWNING;
+    if (h->lung_water > 0.3f) return h->hf > 0.2f ? DEATH_CARDIAC : DEATH_DROWNING;
     if (health_resp_depression(h) > 0.5f) return DEATH_OVERDOSE;
     if (h->fat <= 0.0f && h->glycogen <= 0.0f) return DEATH_STARVATION;
     return DEATH_CARDIAC;
@@ -2089,7 +2089,10 @@ static void account_blood(health *h, float lost_ml, float gh, float dehyd, float
     h->rbc -= lost * hct(h);
     h->water -= lost * 0.8f;
     float vol = circ_volume(&h->cv);
-    h->plasma_deficit = maxf(0.0f, h->base.blood_per_kg * 75.0f - vol - h->leg_pool); /* held in the legs, not lost */
+    /* A failing heart's kidneys see too little flow and hold salt and
+     * water, so the volume they defend grows by up to a fifth. */
+    h->plasma_deficit = maxf(0.0f, h->base.blood_per_kg * 75.0f * (1.0f + 0.2f * h->hf) - vol -
+                                       h->leg_pool); /* held in the legs, not lost */
     /* Past what the nerves alone can hold, about a sixth of the blood,
      * vasopressin and renin's angiotensin II pour out over a minute or
      * two and carry the vessels' tone through a third lost (Schadt and
@@ -3738,7 +3741,7 @@ static void step_breathing(health *h, const health_env *e, int arrest, int awake
         /* Pain and distress add fast, shallow breaths: they raise the rate
          * far more than they clear CO2. */
         float shallow = minf(0.5f * h->pain, 6.0f) + 18.0f * h->pneumothorax + 0.6f * h->ptx_tension +
-                        10.0f * h->lung_water + 20.0f * h->pe;
+                        10.0f * h->lung_water + 20.0f * h->pe + 10.0f * ramp(h->ppv, 10.0f, 20.0f);
         float rr_t = rr_need + 1.2f * maxf(0.0f, h->paco2 - 40.0f) + 60.0f * maxf(0.0f, 0.93f - h->sao2) + shallow +
                      (h->lactate > 4.0f ? 0.9f * (h->lactate - 4.0f) : 0.0f) + 2.0f * maxf(0.0f, h->temp - 37.5f);
         if (!awake) rr_t = minf(rr_t, 24.0f);
@@ -3971,6 +3974,24 @@ static void spend_sa_reserve(health *h, float sa, float fdt)
     float over = (sa - h->base.hr_max) / (0.1f * h->base.hr_max);
     if (over > 0.0f) h->sa_reserve = maxf(0.0f, h->sa_reserve - over * fdt / 10.0f);
     else h->sa_reserve = minf(1.0f, h->sa_reserve + fdt / 120.0f);
+}
+
+/* Heart failure. A wall that died in an infarct leaves the rest to
+ * stretch and thin over the following weeks (remodelling), so a large
+ * infarct grows into failure over game days; a body can also start with
+ * it. The weak ventricle is kept filled by held salt and water (in
+ * account_blood) at the cost of high pressure behind it, in the lungs'
+ * veins. Past about 17 mmHg in a real chest (12 in this model, whose
+ * pressures there run about 5 lower) fluid seeps into the lungs faster
+ * than the lymph clears it. Lying flat returns more blood to the chest
+ * and exertion pushes the pressure higher, so the breathlessness comes
+ * lying down and on effort (Guyton and Lindsey 1959, CREDITS.md). */
+static void step_failure(health *h, float gh, float fdt)
+{
+    const float remodel = 1.2f * infarct_share(h->mi_artery) * h->mi_dead;
+    if (h->hf < remodel) h->hf += (remodel - h->hf) * minf(1.0f, 0.01f * gh);
+    h->ppv = lag(h->ppv, h->cv.p[CC_PV], (double)fdt, 20.0);
+    if (h->hf > 0.0f) h->lung_water += 0.03f * maxf(0.0f, h->ppv - 12.0f) * gh;
 }
 
 /* Training: work past ~half of VO2max builds fitness over a few game
@@ -4263,6 +4284,7 @@ void health_step(health *h, const health_env *e, double dt)
     emax *= (1.0f - 0.45f * h->stun) * (1.0f - h->scar);
     ci.emax_l = ci.emax_r = emax;
     mi_squeeze(h, &ci);
+    ci.emax_l *= 1.0f - 0.5f * h->hf; /* the failing wall, remodelled */
     ci.emax_r *= 1.0f - 0.7f * h->rv_isch;
     /* Resistance: the nerves; adrenaline (alpha tightens at pressor
      * levels, beta-2 opens vessels, mostly the muscles', so a fright's
@@ -4504,6 +4526,7 @@ void health_step(health *h, const health_env *e, double dt)
     step_wounds(h, e, gh, dehyd);
     step_vte(h, gh, dehyd, walking(e, awake, lying));
     step_salts(h, gh);
+    step_failure(h, gh, (float)dt);
     step_parts(h, e, dt, gh, awake);
 
     organ_recover(h, dehyd, gh);
@@ -4715,6 +4738,7 @@ const health_debug_kind HEALTH_DEBUG_KINDS[HEALTH_DEBUG_COUNT] = {
     {"dissection-b", "Torn aorta (type B)", HDBG_SYSTEMIC, BP_CHEST, -1},
     {"long-qt", "Low potassium, magnesium (long QT)", HDBG_SYSTEMIC, BP_HEAD, ORG_KIDNEYS}, /* Heart's page is full */
     {"trained", "Weeks of training", HDBG_SYSTEMIC, BP_CHEST, ORG_LUNGS},
+    {"heart-failure", "Heart failure", HDBG_SYSTEMIC, BP_CHEST, ORG_LUNGS},
 };
 
 int health_debug_find(const char *name)
@@ -4857,6 +4881,11 @@ void health_injure(health *h, int kind, int part)
         h->dvt = maxf(h->dvt, 0.6f);
         h->dvt_leg = BP_LLEG;
         health_log(h, "Debug: clot in the left leg's deep veins");
+        break;
+    case 57: /* heart-failure: a weak ventricle, the salt and water it holds already held */
+        h->hf = maxf(h->hf, 0.75f);
+        h->blood = maxf(h->blood, 1.15f * health_blood_normal(h));
+        health_log(h, "Debug: heart failure");
         break;
     case 56: /* trained: the heart and muscles of weeks of hard exercise */
         h->fitness = 1.0f;
@@ -5084,6 +5113,8 @@ static void status_tissue(const health *h, int part, status_text *s)
     if (part == BP_CHEST && (h->ptx_tension > 6.0f || h->cv.p_peri > 5.0f || h->pe > 0.35f))
         status_add(s, 2, "neck veins full");
     if (part == h->dvt_leg && h->dvt > 0.3f) status_add(s, 2, "calf swollen, tender");
+    if ((part == BP_LLEG || part == BP_RLEG) && h->hf > 0.25f && h->blood > 1.06f * health_blood_normal(h))
+        status_add(s, 1, "ankles swollen");
     if (part == BP_CHEST && h->ad_type != AD_NONE) status_add(s, 3, "tearing pain to back");
     /* The two arms' pressures differ when the flap narrows one artery. */
     if (is_arm(part) && h->ad_type != AD_NONE && h->ad_arm) {
@@ -5179,6 +5210,9 @@ int health_organ_status(const health *h, int organ, char *buf, size_t n)
         } else if (health_qtc(h) > 0.5f) {
             s = "long QT";
             sev = sev > 2 ? sev : 2;
+        } else if (h->hf > 0.3f) {
+            s = "failing";
+            sev = sev > 2 ? sev : 2;
         } else if (h->strain > 4.0f) {
             s = "strained";
             sev = sev > 1 ? sev : 1;
@@ -5197,7 +5231,7 @@ int health_organ_status(const health *h, int organ, char *buf, size_t n)
             s = "partly collapsed";
             sev = sev > 2 ? sev : 2;
         } else if (h->lung_water > 0.05f) {
-            s = "water inhaled";
+            s = h->hf > 0.2f ? "wet (failing heart)" : "water inhaled";
             sev = sev > 2 ? sev : 2;
         } else if (!h->breathing) {
             s = "not breathing";
@@ -5353,6 +5387,8 @@ static const wire_field HEALTH_FIELDS[] = {
     H(tdp_risk),
     H(tdp_due),
     H(fitness),
+    H(hf),
+    H(ppv),
     H(brain_o2),
     H(ich),
     H(ich_rate),
