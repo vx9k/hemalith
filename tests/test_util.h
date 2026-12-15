@@ -168,5 +168,6 @@ void test_aorta_all(void);
 void test_torsades_all(void);
 void test_training_all(void);
 void test_failure_all(void);
+void test_valves_all(void);
 
 #endif
