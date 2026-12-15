@@ -400,6 +400,14 @@ Myocardial infarction:
   crisis, how far the flap lowers an arm's pressure and where a burst
   goes are tuned. `src/health/aorta.c`, `src/health/health.c`,
   `tests/test_aorta.c`.
+- The faint on getting up, tipped by a brain short of blood into the
+  vasovagal reflex, and the faint lasting until the reflex lets go,
+  follow Wouter Wieling, Roland D. Thijs, Nynke van Dijk, Arthur A. M.
+  Wilde, David G. Benditt and J. Gert van Dijk, "Symptoms and signs of
+  syncope: a review of the link between physiology and clinical clues",
+  *Brain* 132(10):2630–2642, 2009. <https://doi.org/10.1093/brain/awp179>.
+  The hazard and its first-minute window are tuned.
+  `src/health/health.c`, `tests/test_rising.c`.
 - Flow through a narrowed or leaking valve going as the orifice's area
   times the root of the pressure across it, with the constants 44.3 and
   37.7, is the Gorlin formula: Richard Gorlin and S. G. Gorlin,
