@@ -139,6 +139,14 @@ leak at its fullest, fatal within a minute), otherwise into the chest
 (1.5 L/min). Treatment that lowers the pressure waits for the drug
 engine. Until then, rest and painkillers are what the player has.
 
+Shivering (`shiver`, W) is the cold drive capped at 400 W, times
+ramp(core, 31.5, 33.5), and zero out cold. `health_shivering` maps
+40–300 W onto 0..1. It feeds the senses' tremor (the view model shakes)
+and the figure (`avatar_anim.shiver`): a hunch, forearms across the
+chest, and 8–11 Hz shakes out of step across joints. Other players see
+it through the `F_SHIVER` avatar flag, set above 0.3. Spent muscles
+(W′ under 30%) add up to 0.6 of tremor.
+
 Fainting on getting up:
 
 - **Trigger.** `upright_s` counts seconds on the feet since the legs

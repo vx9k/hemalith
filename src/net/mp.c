@@ -40,7 +40,8 @@ _Static_assert(SAVE_MAX_FILE + 9 <= NET_MAX_MESSAGE, "a column message must fit 
 enum { C_INPUT = 1, C_OP, C_COLUMN };
 enum { H_WELCOME = 16, H_COLUMN, H_EDITS, H_SNAP, H_HEALTH, H_INV, H_MSG };
 enum { B_JUMP = 1, B_DESCEND = 2, B_SPRINT = 4, B_SNEAK = 8, B_ATTACK = 16, B_FLY = 32, B_AIM = 64 };
-enum { F_FLYING = 1, F_SNEAKING = 2, F_DEAD = 4, F_WATCHING = 8 }; /* F_WATCHING: a spectator, not drawn */
+/* F_WATCHING: a spectator, not drawn. F_SHIVER: shaking with cold. */
+enum { F_FLYING = 1, F_SNEAKING = 2, F_DEAD = 4, F_WATCHING = 8, F_SHIVER = 16 };
 
 typedef struct {
     float forward, right;
@@ -584,7 +585,8 @@ static void host_snapshot(mp *m, int id)
     for (int i = 0; i < NET_MAX_PLAYERS; i++) {
         if (i == id || (i && !m->r[i].active)) continue;
         const player *p = i ? &m->r[i].pl : m->ctx.pl;
-        int dead = i ? m->r[i].hl->dead : m->ctx.hl->dead;
+        const health *hl = i ? m->r[i].hl : m->ctx.hl;
+        int dead = hl->dead, shiver = health_shivering(hl) > 0.3f;
         wire_u8(&w, (uint8_t)i);
         wire_f64(&w, p->pos.x);
         wire_f64(&w, p->pos.y);
@@ -592,7 +594,7 @@ static void host_snapshot(mp *m, int id)
         wire_f32(&w, p->yaw);
         wire_f32(&w, p->pitch);
         wire_u8(&w, (uint8_t)((p->flying ? F_FLYING : 0) | (p->sneaking ? F_SNEAKING : 0) | (dead ? F_DEAD : 0) |
-                              (mode_noclip(p->mode) ? F_WATCHING : 0)));
+                              (shiver ? F_SHIVER : 0) | (mode_noclip(p->mode) ? F_WATCHING : 0)));
         wire_u32(&w, held_of(i ? &m->r[i].inv : m->ctx.inv));
         put_pose(&w, &p->posture);
     }
@@ -1423,6 +1425,7 @@ int mp_avatars(const mp *m, double now, double alpha, mp_avatar *out, int max)
             a->flying = p->flying;
             a->sneaking = p->sneaking;
             a->dead = r->hl->dead;
+            a->shivering = health_shivering(r->hl) > 0.3f;
             a->held = held_of(&r->inv);
             a->pose = p->posture;
         } else {
@@ -1434,6 +1437,7 @@ int mp_avatars(const mp *m, double now, double alpha, mp_avatar *out, int max)
             a->flying = (g->flags & F_FLYING) != 0;
             a->sneaking = (g->flags & F_SNEAKING) != 0;
             a->dead = (g->flags & F_DEAD) != 0;
+            a->shivering = (g->flags & F_SHIVER) != 0;
             a->held = g->held;
             a->pose = g->pose;
         }

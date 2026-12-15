@@ -32,12 +32,16 @@ typedef struct {
     float hang;    /* 0..1 sitting on an edge, the legs over it (on top of sit) */
     quat limp[SK_BONES]; /* every bone's turn in the world while a ragdoll carries the body */
     float limp_w;        /* 0..1 how far those replace the animated pose */
+    float shiver;        /* 0..1 hunched and shaking with cold (avatar_anim_shiver) */
 } avatar_anim;
 
 /* Moves the stride on by how far the feet went since the last call (a jump
  * of more than a few metres is a teleport and restarts it), so the legs
  * keep pace with the ground at any frame rate. Flying figures stand. */
 void avatar_anim_update(avatar_anim *a, double x, double z, int sneaking, int flying, float dt);
+
+/* Eases the shivering toward level (0..1) over about a second. */
+void avatar_anim_shiver(avatar_anim *a, float level, float dt);
 
 /* Holds the figure in a posture after avatar_anim_update, shaped as
  * posture_get_shape says, for a body whose posture is known rather than

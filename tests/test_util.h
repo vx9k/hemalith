@@ -170,5 +170,6 @@ void test_training_all(void);
 void test_failure_all(void);
 void test_valves_all(void);
 void test_rising_all(void);
+void test_shiver_all(void);
 
 #endif

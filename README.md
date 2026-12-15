@@ -249,6 +249,10 @@ faint: a cold sweat, ringing ears and greying vision for a few seconds,
 then the pulse and blood pressure drop together and you go down.
 Crouching (Shift) as soon as you feel it keeps the head near the heart
 and heads it off; once down, you come round within seconds.
+A cooling body shivers: up to 400 W of heat from the muscles, a shake in
+the hands, and a figure others see hunched, hugging its chest and
+shaking. Below about 33 °C the shivering gives up, and by 31.5 it has
+stopped. Muscles worn to their last reserve tremble too.
 Getting up from lying or sitting drops the pressure for a few seconds.
 Healthy, you barely notice; hot, or short of blood, the view greys and
 narrows as the brain runs short, and in the first minute on your feet

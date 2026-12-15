@@ -2329,6 +2329,7 @@ static int add_avatar(game *g, avatar_anim *a, const mp_avatar *av, const limp *
 {
     if (RENDER_MAX_ENTS - *n_op - n_tr < AVATAR_BOXES) return 0;
     avatar_anim_update(a, av->pos.x, av->pos.z, av->sneaking, av->flying, dt);
+    avatar_anim_shiver(a, av->shivering && !av->dead ? 1.0f : 0.0f, dt);
     posture_shape sh = posture_get_shape(&av->pose);
     float yaw = av->yaw, pitch = av->pitch * (1.0f - sh.lie);
     if (!av->flying) {
@@ -2418,6 +2419,7 @@ static void self_anim_update(game *g, dvec3 ip, float dt)
 {
     const player *pl = &g->pl;
     avatar_anim_update(&g->self_anim, ip.x, ip.z, pl->sneaking, pl->flying, dt);
+    avatar_anim_shiver(&g->self_anim, health_shivering(&g->hl), dt);
     if (!pl->flying) {
         posture_shape sh = posture_get_shape(&pl->posture);
         avatar_anim_hold(&g->self_anim, &sh);

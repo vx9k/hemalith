@@ -253,7 +253,7 @@ void avatar_anim_update(avatar_anim *a, double x, double z, int sneaking, int fl
 {
     if (!isfinite(a->phase) || !isfinite(a->speed) || !isfinite(a->sneak) || !isfinite(a->time) || !isfinite(a->sit) ||
         !isfinite(a->lie) || !isfinite(a->roll) || !isfinite(a->kneel) || !isfinite(a->crawl) || !isfinite(a->prop) ||
-        !isfinite(a->hang))
+        !isfinite(a->hang) || !isfinite(a->shiver))
         memset(a, 0, sizeof *a);
     if (!isfinite(dt) || dt < 0.0f) dt = 0.0f;
     if (!isfinite(x) || !isfinite(z)) return;
@@ -398,6 +398,27 @@ static void pose_joints(const avatar_anim *a, joints *j)
     j->knee[1] -= swing * crawl;
     j->shoulder[0] -= swing;
     j->shoulder[1] += swing;
+    /* Shivering: hunched, hugging the chest with the forearms, and the big
+     * muscles' bursts shaking the trunk, shoulders and jaw at about ten a
+     * second, each a little out of step with the others. */
+    const float sh = unit(a->shiver), t = isfinite(a->time) ? a->time : 0.0f;
+    if (sh > 0.0f) {
+        j->lean += 8.0f * sh;
+        j->abduct -= 6.0f * sh;
+        j->shoulder_rot += 30.0f * sh; /* the forearms brought in across the chest */
+        j->neck += 1.5f * sh * sinf(2.0f * PI_F * 10.7f * t);
+        for (int k = 0; k < 2; k++) {
+            j->elbow[k] += 70.0f * sh + 2.5f * sh * sinf(2.0f * PI_F * (8.3f + 1.1f * (float)k) * t);
+            j->shoulder[k] += 25.0f * sh + 2.0f * sh * sinf(2.0f * PI_F * (9.1f - 0.7f * (float)k) * t + 1.3f);
+        }
+    }
+}
+
+void avatar_anim_shiver(avatar_anim *a, float level, float dt)
+{
+    if (!isfinite(level) || !isfinite(dt) || dt < 0.0f) return;
+    if (!isfinite(a->shiver)) a->shiver = 0.0f;
+    a->shiver += (unit(level) - a->shiver) * (1.0f - expf(-dt / 0.8f));
 }
 
 /* The shins and feet: what hangs below the seat on an edge. */

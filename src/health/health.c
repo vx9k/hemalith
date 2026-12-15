@@ -3588,6 +3588,8 @@ static float qt_stretch(const health *h)
     return 1.0f + 0.35f * ramp(h->potassium, 3.5f, 2.3f) + 0.15f * ramp(h->magnesium, 0.7f, 0.35f);
 }
 
+float health_shivering(const health *h) { return h->dead ? 0.0f : ramp(h->shiver, 40.0f, 300.0f); }
+
 float health_qtc(const health *h)
 {
     const float rr = 60.0f / maxf(h->hr, 30.0f);
@@ -4028,6 +4030,16 @@ static void step_failure(health *h, float gh, float fdt)
     if (diseased) h->lung_water += 0.03f * maxf(0.0f, h->ppv - 12.0f) * gh;
 }
 
+/* W of shivering for this cold drive, none out cold. Below about 33 C the cold muscles
+ * and the failing hypothalamus give up: it fades out by 31.5, and the
+ * core falls faster. */
+static float shiver_heat(const health *h, float skin_drive, int awake)
+{
+    if (!awake) return 0.0f;
+    return minf(400.0f, 250.0f * maxf(0.0f, 36.5f - h->base.cold_bias - h->temp) + 20.0f * skin_drive) *
+           ramp(h->temp, 31.5f, 33.5f);
+}
+
 /* Training: work past ~half of VO2max builds fitness over a few game
  * days of an hour or two's hard effort, and it fades with a half-life of
  * about two weeks without (Coyle et al. 1984, CREDITS.md; the rates are
@@ -4117,7 +4129,8 @@ void health_step(health *h, const health_env *e, double dt)
     /* Shivering, driven by a cooling core, and by cold skin unless the core
      * is already warm. */
     float skin_drive = maxf(0.0f, 27.0f - health_skin_mean(h)) * fclamp((37.1f - h->temp) / 0.3f, 0.0f, 1.0f);
-    p += minf(400.0f, 250.0f * maxf(0.0f, 36.5f - h->base.cold_bias - h->temp) + 20.0f * skin_drive);
+    h->shiver = shiver_heat(h, skin_drive, awake);
+    p += h->shiver;
     float cap = cao2_rel * h->organ[ORG_HEART] * fclamp(h->blood / health_blood_normal(h), 0.0f, 1.0f) *
                 (h->glycogen > 50.0f ? 1.0f : 0.7f) * (1.0f - fclamp(dehyd * 3.0f, 0.0f, 0.4f));
     cap = fclamp(cap, 0.05f, 1.0f);
@@ -4587,8 +4600,11 @@ health_senses health_get_senses(const health *h)
     if (h->dead) return v;
     float beta = catechol_beta(h);
     float crash = h->crash * (1.0f - fclamp(beta / 0.4f, 0.0f, 1.0f));
-    v.tremor = fclamp(maxf(maxf(0.8f * ramp(beta, 0.3f, 0.9f), 0.7f * crash),
-                           maxf(0.5f * ramp(150.0f - h->glycogen, 0.0f, 150.0f), ramp(36.0f - h->temp, 0.0f, 2.0f))),
+    /* Muscles spent to the last of their reserve tremble too. */
+    const float spent = 0.6f * ramp(1.0f - h->wbal / WPRIME, 0.7f, 1.0f);
+    v.tremor = fclamp(maxf(maxf(maxf(0.8f * ramp(beta, 0.3f, 0.9f), 0.7f * crash),
+                                maxf(0.5f * ramp(150.0f - h->glycogen, 0.0f, 150.0f), health_shivering(h))),
+                           spent),
                       0.0f, 1.0f);
     v.sway = fclamp(1.4f * (1.0f - h->organ[ORG_BRAIN]) + (h->confusion > 0.0f ? 0.5f : 0.0f) +
                         (h->concussion > 0.0f ? 0.3f : 0.0f) + 0.8f * ramp(h->bac, 0.5f, 2.5f) +
@@ -5449,6 +5465,7 @@ static const wire_field HEALTH_FIELDS[] = {
     H(orth_risk),
     H(orth_due),
     H(upright_s),
+    H(shiver),
     H(brain_o2),
     H(ich),
     H(ich_rate),
