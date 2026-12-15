@@ -448,6 +448,8 @@ typedef struct health {
     /* Torsades de pointes: the pulseless VT a long QT can twist into. */
     int tdp;
     float tdp_risk, tdp_due;
+    float hf; /* 0..1 heart failure: a weak, remodelled left ventricle (after an infarct, or from the start) */
+    float ppv; /* mmHg in the lungs' veins, smoothed over the breaths */
     float fitness; /* 0..1 training: built by hard exercise over game days, fading over weeks without */
 
     /* Nervous system. */
@@ -774,7 +776,7 @@ typedef struct {
 } health_debug_kind;
 
 extern const health_debug_kind HEALTH_DEBUG_KINDS[];
-#define HEALTH_DEBUG_COUNT 57
+#define HEALTH_DEBUG_COUNT 58
 
 /* The debug menu's targets: the seven body parts, then the six organs,
  * then the whole body. Each entry is listed under every target it fits:

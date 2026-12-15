@@ -400,6 +400,15 @@ Myocardial infarction:
   crisis, how far the flap lowers an arm's pressure and where a burst
   goes are tuned. `src/health/aorta.c`, `src/health/health.c`,
   `tests/test_aorta.c`.
+- Fluid seeping into the lungs once the pressure in the left atrium
+  passes a threshold near the plasma's oncotic pressure, and then rising
+  with it, follows Arthur C. Guyton and Alan W. Lindsey, "Effect of
+  elevated left atrial pressure and decreased plasma protein
+  concentration on the development of pulmonary edema", *Circulation
+  Research* 7(4):649–657, 1959.
+  <https://doi.org/10.1161/01.res.7.4.649>. The threshold, shifted to this
+  model's pressures, and the rates are tuned. `src/health/health.c`,
+  `tests/test_failure.c`.
 - Training's fade, a half-time of about two weeks without exercise, and
   the gains it undoes (a slower resting heart, a larger stroke volume, a
   higher VO2max), follow Edward F. Coyle, Wade H. Martin III, David R.

@@ -130,6 +130,7 @@ static void test_each_kind_persists(void)
         else if (!strcmp(k->name, "pe")) ok = h->pe > 0.7f && h->rr > 25.0f && h->sao2 < 0.93f;
         else if (!strncmp(k->name, "dissection", 10))
             ok = h->ad_type == (k->name[10] ? AD_TYPE_B : AD_TYPE_A) && h->part[BP_CHEST].pain > 3.0f;
+        else if (!strcmp(k->name, "heart-failure")) ok = h->hf >= 0.75f && h->blood > 1.1f * health_blood_normal(h);
         else if (!strcmp(k->name, "trained")) ok = h->fitness > 0.99f;
         else if (!strcmp(k->name, "long-qt")) ok = h->potassium < 3.0f && h->magnesium < 0.5f && h->tdp_due < 0.1f;
         else if (!strcmp(k->name, "dvt")) ok = h->dvt > 0.5f && h->part[h->dvt_leg].pain > 0.5f;
