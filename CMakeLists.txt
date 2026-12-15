@@ -376,7 +376,9 @@ if(HM_BUILD_TESTS)
     # ASan; on GitHub's runners the unit run already takes about 355 s.
     set(_hm_unit_timeout 900)
   elseif(HM_SANITIZE)
-    set(_hm_unit_timeout 360)
+    # ASan/UBSan slows the suites about three times, and a shared GitHub
+    # runner has taken over six minutes; give it the same room as TSan.
+    set(_hm_unit_timeout 900)
   else()
     set(_hm_unit_timeout 300)
   endif()
