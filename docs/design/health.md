@@ -187,6 +187,18 @@ Two other conditions cause valve lesions:
 Any left-heart disease lets `ppv` past 12 mmHg wet the lungs. The
 murmurs are sounds and wait on `docs/design/sound.md` (#110).
 
+The heart view (`heart_view.c`, #189) draws the simulated heart as a
+frontal cutaway whenever the heart has stopped (beside the alarm while
+awake) and whenever the player is out cold. Chamber areas are the
+circuit's own volumes; the four valves open with the flow over the last
+step (`cv.q_tv`, `q_pv`, `q_mv`, `q_ao`); the conduction system lights
+from `cond`'s activation times; VF shimmers with `vf_coarse`;
+compressions squeeze with the device's phase and depth; and ischaemia,
+stun and scar tint the wall. It is quads in the `ui` batch, so it costs
+the renderer nothing and its geometry is tested headless. The chamber
+and rhythm labels show until the help level of the resuscitation guide
+(step 5) exists.
+
 Heart failure (`hf`, 0..1) scales LV Emax by 1 − 0.5·hf. A dead wall
 remodels toward 1.2·share·dead at 1% of the gap per game hour. The
 volume the kidneys defend in `account_blood` grows by 20%·hf, and they

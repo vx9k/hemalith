@@ -155,7 +155,7 @@ static double open_frac(double v, double v0)
 #define PERI_K 30.0  /* mL per e-fold of the pressure past it */
 
 typedef struct {
-    double q_aov, q_bed[CB_COUNT], q_cor, q_finger, lost, peri, peri_in;
+    double q_tv, q_pv, q_mv, q_aov, q_bed[CB_COUNT], q_cor, q_finger, lost, peri, peri_in;
 } flow_out;
 
 /* Pressures from volumes, then every flow; dv gets each compartment's
@@ -238,12 +238,15 @@ static void derive(const circ *c, const circ_input *in, const double *v, double 
     } while (0)
 
     /* Right heart and lungs. */
-    MOVE(CC_RA, CC_RV, fmax(0.0, p[CC_RA] - p[CC_RV]) / R_AV_VALVE);
-    MOVE(CC_RV, CC_PA, fmax(0.0, p[CC_RV] - p[CC_PA]) / R_SL_VALVE);
+    fo->q_tv = fmax(0.0, p[CC_RA] - p[CC_RV]) / R_AV_VALVE;
+    MOVE(CC_RA, CC_RV, fo->q_tv);
+    fo->q_pv = fmax(0.0, p[CC_RV] - p[CC_PA]) / R_SL_VALVE;
+    MOVE(CC_RV, CC_PA, fo->q_pv);
     MOVE(CC_PA, CC_PV, (p[CC_PA] - p[CC_PV]) / (R_PULM * pulm_r(in->pulm_block)));
     MOVE(CC_PV, CC_LA, (p[CC_PV] - p[CC_LA]) / R_PV_LA * open_frac(v[CC_PV], v0e[CC_PV]));
     /* Left heart. */
-    MOVE(CC_LA, CC_LV, valve_flow(p[CC_LA] - p[CC_LV], R_AV_VALVE, 37.7 * 5.0, in->valve[CV_MS]));
+    fo->q_mv = valve_flow(p[CC_LA] - p[CC_LV], R_AV_VALVE, 37.7 * 5.0, in->valve[CV_MS]);
+    MOVE(CC_LA, CC_LV, fo->q_mv);
     fo->q_aov = valve_flow(p[CC_LV] - p[CC_AO], R_SL_VALVE, 44.3 * 3.5, in->valve[CV_AS]);
     MOVE(CC_LV, CC_AO, fo->q_aov);
     MOVE(CC_AO, CC_LV, leak_flow(p[CC_AO] - p[CC_LV], 44.3 * 0.5 * (double)in->valve[CV_AR]));
@@ -356,6 +359,7 @@ void circ_step(circ *c, const circ_input *in, double t0, double dt)
     double p1[CC_COUNT] = {0}, p2[CC_COUNT] = {0}, k1[CC_COUNT] = {0}, k2[CC_COUNT] = {0}, vt[CC_COUNT] = {0};
     flow_out f1 = {0}, f2 = {0};
     double sum_bed[CB_COUNT] = {0}, sum_cor = 0.0, sum_ao = 0.0, sum_fin = 0.0, lost = 0.0, peri_in = 0.0;
+    double sum_tv = 0.0, sum_pv = 0.0, sum_mv = 0.0;
     int n = 0;
     while ((double)(c->steps + 1) * CIRC_H <= t_end + 1e-9) {
         double t = (double)c->steps * CIRC_H;
@@ -416,6 +420,9 @@ void circ_step(circ *c, const circ_input *in, double t0, double dt)
         sum_cor += f1.q_cor;
         sum_ao += f1.q_aov;
         sum_fin += f1.q_finger;
+        sum_tv += f1.q_tv;
+        sum_pv += f1.q_pv;
+        sum_mv += f1.q_mv;
         lost += fmax(0.0, step_lost - over);
         peri_in += 0.5 * CIRC_H * (f1.peri_in + f2.peri_in);
         c->steps++;
@@ -428,6 +435,9 @@ void circ_step(circ *c, const circ_input *in, double t0, double dt)
     c->q_cor = (float)(sum_cor / n);
     c->q_ao = (float)(sum_ao / n);
     c->q_finger = (float)(sum_fin / n);
+    c->q_tv = (float)(sum_tv / n);
+    c->q_pv = (float)(sum_pv / n);
+    c->q_mv = (float)(sum_mv / n);
     derive(c, in, c->v, (double)c->steps * CIRC_H, p1, k1, &f1);
     for (int i = 0; i < CC_COUNT; i++) c->p[i] = (float)p1[i];
     c->p_peri = (float)f1.peri;
