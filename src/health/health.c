@@ -2845,6 +2845,14 @@ float health_cpr_depth_cm(int depth)
     return 4.0f + (float)(depth < CPR_SHALLOW ? CPR_SHALLOW : depth > CPR_DEEP ? CPR_DEEP : depth);
 }
 
+float health_cpr_squeeze(const health *h, double t)
+{
+    if (!health_cpr_pumping(h)) return 0.0f;
+    const double ph = fmod((t - h->cpr.t0) * (double)CPR_RATE, 1.0);
+    const float push = ph >= 0.0 && ph < 0.5 ? sinf(3.1415927f * (float)ph / 0.5f) : 0.0f;
+    return push * health_cpr_depth_cm(h->cpr.depth) / 6.0f;
+}
+
 /* Chance per minute of compressions cracking a rib: about a third of
  * chests after ten minutes at 5 cm, nearly two in three at 6 cm, about
  * 2.5 times the rate per extra cm, since injuries climb steeply past
@@ -5390,6 +5398,24 @@ static const wire_field HEALTH_FIELDS[] = {
     H(rosc),
     H(brain_flow),
     H(plasma_deficit),
+    /* The heart view needs the chambers' sizes and the flow through each
+     * valve; the rest of the circuit stays on the authority. */
+    HD(cv.v[CC_RA]),
+    HD(cv.v[CC_RV]),
+    HD(cv.v[CC_LA]),
+    HD(cv.v[CC_LV]),
+    HD(cv.v0[CC_RA]),
+    HD(cv.v0[CC_RV]),
+    HD(cv.v0[CC_LA]),
+    HD(cv.v0[CC_LV]),
+    H(cv.q_tv),
+    H(cv.q_pv),
+    H(cv.q_mv),
+    H(cv.q_ao),
+    HD(cond.t_atria),
+    HD(cond.t_vent),
+    HD(cond.last_pace),
+    WIRE_I32R(health, cond.paced, 0, 1),
     H(rr),
     H(breath_phase),
     HI(breathing),

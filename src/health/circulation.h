@@ -96,8 +96,11 @@ double circ_squeeze(const circ_input *in, double t);
 typedef struct {
     double v[CC_COUNT];          /* mL; double so 10^6 sub-steps don't leak blood to rounding */
     float p[CC_COUNT];           /* mmHg after the last sub-step */
-    /* Means over the last call (mL/s). */
+    /* Means over the last call (mL/s). q_tv, q_pv, q_mv and q_ao are the
+     * forward flow through each valve, so a drawing or a test can see when
+     * one opens: the heart view (heart_view.c) does. */
     float q_bed[CB_COUNT], q_cor, q_ao, q_finger;
+    float q_tv, q_pv, q_mv;
     float lost;                  /* mL drained by wounds during the last call */
     /* The last completed beat (from one ventricular activation to the next). */
     float edv, esv;              /* mL, left ventricle */

@@ -921,6 +921,10 @@ int health_arrest_control(int what);
  * and the current above 0. A heart in VF or asystole is never captured. */
 float health_pace_threshold(const health *h);
 int health_pacing(const health *h);
+/* 0..1 how hard the compression device is pressing now: the half-sine push
+ * of each stroke scaled by its depth (4 cm is two thirds, 6 cm the whole).
+ * 0 between strokes and while the AED holds it still to analyse. */
+float health_cpr_squeeze(const health *h, double t);
 /* Seconds an action taken out cold waits before it happens: 0 awake,
  * about 0.4 s as consciousness goes, up to 2.5 s as the brain starves or
  * dies. */
