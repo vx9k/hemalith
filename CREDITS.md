@@ -446,6 +446,20 @@ Myocardial infarction:
   the first treatment follows the resuscitation guidelines.
   `src/health/health.c`, `tests/test_torsades.c`.
 
+- The heart view's chamber proportions and the left ventricle's wall,
+  about three times the right's, follow Siew Yen Ho, "Anatomy and
+  myoarchitecture of the left ventricular wall in normal and in disease",
+  *European Journal of Echocardiography* 10(8):iii3–iii7, 2009.
+  <https://doi.org/10.1093/ejechocard/jep159>. The view is a diagram, not
+  a measured reconstruction. `src/ui/heart_view.c`.
+- The positions of the sinus and AV nodes, the His bundle and the bundle
+  branches that the heart view lights up follow Robert H. Anderson,
+  Joseph Yanni, Mark R. Boyett, Natalie J. Chandler and Halina
+  Dobrzynski, "The anatomy of the cardiac conduction system", *Clinical
+  Anatomy* 22(1):99–113, 2009. <https://doi.org/10.1002/ca.20700>. Their
+  timing is `conduction.c`'s own. `src/ui/heart_view.c`,
+  `tests/test_heart_view.c`.
+
 ### Body: the skeleton
 
 - Paolo de Leva, "Adjustments to Zatsiorsky-Seluyanov's segment inertia
