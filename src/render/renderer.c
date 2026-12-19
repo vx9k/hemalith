@@ -29,13 +29,10 @@
  * feature still decides whether shadows work there, and the driver expects
  * it enabled. These are the last published definitions, for headers that no
  * longer carry them; older headers define them themselves. */
-#ifndef VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_PORTABILITY_SUBSET_FEATURES_KHR
-#define VK_KHR_portability_subset 1
-#define VK_KHR_PORTABILITY_SUBSET_SPEC_VERSION 1
-#define VK_KHR_PORTABILITY_SUBSET_EXTENSION_NAME "VK_KHR_portability_subset"
+#ifndef VK_KHR_portability_subset
 #define VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_PORTABILITY_SUBSET_FEATURES_KHR ((VkStructureType)1000163000)
-#define VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_PORTABILITY_SUBSET_PROPERTIES_KHR ((VkStructureType)1000163001)
 
+// NOLINTBEGIN(readability-identifier-naming): Vulkan's names, not ours.
 typedef struct VkPhysicalDevicePortabilitySubsetFeaturesKHR {
     VkStructureType sType;
     void *pNext;
@@ -55,12 +52,7 @@ typedef struct VkPhysicalDevicePortabilitySubsetFeaturesKHR {
     VkBool32 triangleFans;
     VkBool32 vertexAttributeAccessBeyondStride;
 } VkPhysicalDevicePortabilitySubsetFeaturesKHR;
-
-typedef struct VkPhysicalDevicePortabilitySubsetPropertiesKHR {
-    VkStructureType sType;
-    void *pNext;
-    uint32_t minVertexInputBindingStrideAlignment;
-} VkPhysicalDevicePortabilitySubsetPropertiesKHR;
+// NOLINTEND(readability-identifier-naming)
 #endif
 
 #include <math.h>
@@ -965,6 +957,7 @@ static void query_offer(const renderer *r, const render_opts *o, gpu_offer *off)
     VkPhysicalDeviceSynchronization2FeaturesKHR s2 = {
         .sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_SYNCHRONIZATION_2_FEATURES_KHR};
     VkPhysicalDevicePortabilitySubsetFeaturesKHR ps = {
+        // NOLINTNEXTLINE(clang-analyzer-optin.core.EnumCastOutOfRange): the removed extension's own value.
         .sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_PORTABILITY_SUBSET_FEATURES_KHR};
     struct {
         int on;
