@@ -25,60 +25,70 @@
 /* Laid out by hand: clang-format versions disagree on the braces in ARM and LEG. */
 /* clang-format off */
 static const sk_box VISUAL[AVATAR_BOXES] = {
-    {SK_PELVIS, 0.32f, 0.21f, -0.06f, 0.13f, 0.0f, 0.0f},
-    {SK_ABDOMEN, 0.255f, 0.18f, HEM - SK_NAVEL, RIBS - SK_NAVEL, 0.0f, -SK_SPINE_Z},
-    {SK_CHEST, 0.305f, 0.21f, RIBS - SK_XIPHOID, SK_CHEST_TOP + 0.02f, 0.0f, -SK_SPINE_Z},
+    {SK_PELVIS, 0.35f, 0.22f, -0.06f, 0.13f, 0.0f, 0.0f},
+    {SK_ABDOMEN, 0.27f, 0.19f, HEM - SK_NAVEL, RIBS - SK_NAVEL, 0.0f, -SK_SPINE_Z},
+    {SK_CHEST, 0.32f, 0.22f, RIBS - SK_XIPHOID, SK_CHEST_TOP + 0.02f, 0.0f, -SK_SPINE_Z},
     {SK_SCAPULA_R, 0.06f, 0.12f, 0.0f, 0.03f, 0.065f, 0.06f},
     {SK_NECK, 0.115f, 0.11f, -0.02f, SK_CHIN_Y - SK_SHOULDER_Y - 0.02f, 0.0f, 0.0f},
     {SK_HEAD, 0.16f, 0.2f, 0.0f, SK_HEAD_H - 0.025f, 0.0f, -0.01f}, /* face */
     {SK_HEAD, 0.168f, 0.21f, SK_HEAD_H - 0.05f, SK_HEAD_H, 0.0f, 0.0f}, /* hair */
-    {SK_HEAD, 0.168f, 0.06f, 0.07f, SK_HEAD_H - 0.03f, 0.0f, 0.08f},
+    {SK_HEAD, 0.176f, 0.09f, 0.04f, SK_HEAD_H - 0.03f, 0.0f, 0.08f},
     {SK_HEAD, 0.03f, 0.03f, 0.06f, 0.1f, 0.0f, -0.12f}, /* nose */
     {SK_SCAPULA_L, 0.06f, 0.12f, 0.0f, 0.03f, -0.065f, 0.06f},
     {SK_JAW, 0.13f, 0.04f, -0.06f, -0.025f, 0.0f, -0.095f}, /* the chin */
 #define ARM(s, sx)                                                                       \
-    {SK_SHOULDER_##s, 0.10f, 0.10f, 0.03f, -SK_UPPER_ARM, 0.0f, 0.0f},                \
-        {SK_SHOULDER_##s + 1, 0.078f, 0.075f, 0.0f, -0.16f, 0.0f, 0.0f},                  \
-        {SK_SHOULDER_##s + 1, 0.06f, 0.065f, -0.155f, -SK_FOREARM + 0.01f, 0.0f, 0.0f},   \
-        {SK_SHOULDER_##s + 2, 0.04f, 0.09f, 0.0f, -SK_PALM, 0.0f, 0.0f},                  \
-        {SK_SHOULDER_##s + 3, 0.032f, 0.085f, 0.0f, -SK_KNUCKLE, 0.0f, 0.0f},             \
-        {SK_SHOULDER_##s + 5, 0.03f, 0.08f, 0.0f, -0.04f, 0.0f, 0.0f},                    \
-        {SK_SHOULDER_##s + 4, 0.028f, 0.028f, 0.0f, -0.06f, 0.0f, 0.0f}
+    {SK_SHOULDER_##s, 0.12f, 0.115f, 0.03f, -0.13f, 0.0f, 0.0f},                         \
+        {SK_SHOULDER_##s, 0.115f, 0.11f, -0.13f, -SK_UPPER_ARM, 0.0f, 0.0f},               \
+        {SK_SHOULDER_##s + 1, 0.09f, 0.085f, 0.0f, -0.16f, 0.0f, 0.0f},                  \
+        {SK_SHOULDER_##s + 1, 0.07f, 0.075f, -0.155f, -SK_FOREARM + 0.01f, 0.0f, 0.0f},   \
+        {SK_SHOULDER_##s + 2, 0.055f, 0.12f, 0.0f, -SK_PALM, 0.0f, 0.0f},                  \
+        {SK_SHOULDER_##s + 3, 0.05f, 0.105f, 0.0f, -SK_KNUCKLE, 0.0f, 0.0f},             \
+        {SK_SHOULDER_##s + 5, 0.045f, 0.10f, 0.0f, -0.04f, 0.0f, 0.0f},                    \
+        {SK_SHOULDER_##s + 4, 0.04f, 0.04f, 0.0f, -0.06f, 0.0f, 0.0f}
     ARM(R, 1.0f),
     ARM(L, -1.0f),
 #undef ARM
 #define LEG(s, sx)                                                                         \
-    {SK_HIP_##s, 0.145f, 0.16f, 0.02f, -0.18f, 0.0f, 0.0f},                                \
-        {SK_HIP_##s, 0.14f, 0.15f, -0.18f, -SK_THIGH, 0.0f, 0.0f},                          \
-        {SK_HIP_##s + 1, 0.11f, 0.12f, 0.0f, -SK_SHANK + 0.01f, 0.0f, 0.0f},                \
-        {SK_HIP_##s + 2, 0.1f, SK_FOOT_LEN - SK_TOES, 0.015f, -SK_ANKLE_Y, 0.0f,            \
+    {SK_HIP_##s, 0.135f, 0.15f, 0.02f, -0.20f, -(sx) * 0.045f, 0.0f},                     \
+        {SK_HIP_##s, 0.13f, 0.145f, -0.20f, -SK_THIGH, -(sx) * 0.045f, 0.0f},               \
+        {SK_HIP_##s + 1, 0.12f, 0.13f, 0.0f, -SK_SHANK + 0.01f, -(sx) * 0.018f, 0.0f},        \
+        {SK_HIP_##s + 2, 0.11f, SK_FOOT_LEN - SK_TOES, 0.015f, -SK_ANKLE_Y, -(sx) * 0.018f,   \
          -((SK_FOOT_LEN - SK_TOES) * 0.5f - SK_HEEL)},                                      \
-        {SK_HIP_##s + 3, 0.1f, SK_TOES, 0.015f, -0.02f, 0.0f, -0.5f * SK_TOES}
+        {SK_HIP_##s + 3, 0.11f, SK_TOES, 0.015f, -0.02f, -(sx) * 0.045f, -0.5f * SK_TOES}
     LEG(R, 1.0f),
     LEG(L, -1.0f),
 #undef LEG
     /* The chest's plate and the abdominal wall, on their own bones. */
     {SK_CHEST, 0.20f, 0.04f, -0.02f, 0.10f, 0.0f, -0.135f},
     {SK_ABDOMEN, 0.10f, 0.03f, HEM - SK_NAVEL + 0.02f, RIBS - SK_NAVEL - 0.02f, 0.0f, -0.13f},
-    /* A deltoid cap and a forearm belly per arm. */
-    {SK_SHOULDER_R, 0.10f, 0.11f, -0.02f, 0.10f, 0.025f, 0.0f},
-    {SK_SHOULDER_L, 0.10f, 0.11f, -0.02f, 0.10f, -0.025f, 0.0f},
-    {SK_SHOULDER_R + 1, 0.078f, 0.075f, -0.02f, -0.14f, 0.0f, 0.0f},
-    {SK_SHOULDER_L + 1, 0.078f, 0.075f, -0.02f, -0.14f, 0.0f, 0.0f},
+    /* A forearm belly per arm. */
+    {SK_SHOULDER_R + 1, 0.09f, 0.085f, -0.02f, -0.14f, 0.0f, 0.0f},
+    {SK_SHOULDER_L + 1, 0.09f, 0.085f, -0.02f, -0.14f, 0.0f, 0.0f},
     /* The knee and the calf. */
-    {SK_HIP_R + 1, 0.115f, 0.12f, -0.02f, 0.02f, 0.0f, 0.0f},
-    {SK_HIP_L + 1, 0.115f, 0.12f, -0.02f, 0.02f, 0.0f, 0.0f},
-    {SK_HIP_R + 1, 0.118f, 0.125f, -0.02f, -0.16f, 0.0f, 0.0f},
-    {SK_HIP_L + 1, 0.118f, 0.125f, -0.02f, -0.16f, 0.0f, 0.0f},
+    {SK_HIP_R + 1, 0.125f, 0.13f, -0.02f, 0.02f, -0.045f, 0.0f},
+    {SK_HIP_L + 1, 0.125f, 0.13f, -0.02f, 0.02f, 0.045f, 0.0f},
+    {SK_HIP_R + 1, 0.125f, 0.135f, -0.02f, -0.16f, -0.045f, 0.0f},
+    {SK_HIP_L + 1, 0.125f, 0.135f, -0.02f, -0.16f, 0.045f, 0.0f},
     /* Cheeks, ears and the sides of the hair. */
     {SK_HEAD, 0.055f, 0.045f, 0.02f, 0.10f, 0.045f, -0.09f},
     {SK_HEAD, 0.055f, 0.045f, 0.02f, 0.10f, -0.045f, -0.09f},
     {SK_HEAD, 0.025f, 0.045f, 0.04f, 0.08f, 0.083f, 0.0f},
     {SK_HEAD, 0.025f, 0.045f, 0.04f, 0.08f, -0.083f, 0.0f},
-    {SK_HEAD, 0.03f, 0.12f, 0.02f, SK_HEAD_H - 0.03f, 0.085f, 0.01f},
-    {SK_HEAD, 0.03f, 0.12f, 0.02f, SK_HEAD_H - 0.03f, -0.085f, 0.01f},
+    {SK_HEAD, 0.04f, 0.19f, 0.02f, SK_HEAD_H - 0.03f, 0.084f, 0.01f},
+    {SK_HEAD, 0.04f, 0.19f, 0.02f, SK_HEAD_H - 0.03f, -0.084f, 0.01f},
     /* The buttocks behind the pelvis, on the seat's own bottom. */
     {SK_PELVIS, 0.30f, 0.10f, 0.02f, -0.06f, 0.0f, 0.07f},
+    /* The belt. */
+    {SK_PELVIS, 0.35f, 0.22f, 0.10f, 0.14f, 0.0f, 0.0f},
+    /* A shoe over each foot and toe. */
+    {SK_HIP_R + 2, 0.12f, SK_FOOT_LEN - SK_TOES + 0.015f, 0.03f, -SK_ANKLE_Y, -0.018f,
+     -((SK_FOOT_LEN - SK_TOES) * 0.5f - SK_HEEL)},
+    {SK_HIP_L + 2, 0.12f, SK_FOOT_LEN - SK_TOES + 0.015f, 0.03f, -SK_ANKLE_Y, 0.018f,
+     -((SK_FOOT_LEN - SK_TOES) * 0.5f - SK_HEEL)},
+    {SK_HIP_R + 3, 0.11f, SK_TOES + 0.01f, 0.02f, -0.02f, -0.045f, -0.5f * SK_TOES},
+    {SK_HIP_L + 3, 0.11f, SK_TOES + 0.01f, 0.02f, -0.02f, 0.045f, -0.5f * SK_TOES},
+    /* The fringe over the brow. */
+    {SK_HEAD, 0.165f, 0.06f, 0.135f, 0.19f, 0.0f, -0.095f},
 };
 /* clang-format on */
 _Static_assert(AVATAR_BOXES == (int)(sizeof VISUAL / sizeof VISUAL[0]), "AVATAR_BOXES is the table's length");
@@ -87,19 +97,41 @@ _Static_assert(AVATAR_BOXES == (int)(sizeof VISUAL / sizeof VISUAL[0]), "AVATAR_
 #define LINEN ((uint32_t)T_LINEN * 0x010101u)
 #define SHORTS ((uint32_t)T_LINEN_DARK * 0x010101u)
 #define HAIR ((uint32_t)T_HAIR * 0x010101u)
-#define ARM_TEX SKIN, SKIN, SKIN, SKIN, SKIN, SKIN, SKIN
-#define LEG_TEX SHORTS, SKIN, SKIN, SKIN, SKIN
+#define ARM_TEX LINEN, SKIN, SKIN, SKIN, SKIN, SKIN, SKIN, SKIN
+#define LEG_TEX SHORTS, SHORTS, SHORTS, SKIN, SKIN
 static const uint32_t TEX[AVATAR_BOXES] = {
-    SHORTS,  LINEN,   LINEN,   SKIN,  SKIN,  0 /* face: set below */,
-    HAIR,    HAIR,    SKIN,    SKIN,  SKIN,  ARM_TEX,
-    ARM_TEX, LEG_TEX, LEG_TEX, LINEN, LINEN,                            /* the chest plate and the belly */
-    SKIN,    SKIN,    SKIN,    SKIN,                  /* deltoid and forearm belly */
-    SKIN,    SKIN,    SKIN,    SKIN,                  /* knees and calves */
-    SKIN,    SKIN,    SKIN,    SKIN,  HAIR,  HAIR,      /* cheeks, ears and hair */
+    SHORTS,  LINEN,   LINEN,   LINEN,  SKIN,  0 /* face: set below */,
+    HAIR,    HAIR,    SKIN,    LINEN,  SKIN,  ARM_TEX,
+    ARM_TEX, LEG_TEX, LEG_TEX, LINEN,  LINEN,                            /* the chest plate and the belly */
+    SKIN,    SKIN,                                    /* forearm belly */
+    SHORTS,  SHORTS,  SHORTS,  SHORTS,                /* knees and calves */
+    SKIN,    SKIN,    SKIN,    SKIN,   HAIR,  HAIR,      /* cheeks, ears and hair */
     SHORTS,                                             /* the buttocks */
+    SHORTS,                                             /* the belt */
+    SHORTS,  SHORTS,  SHORTS,  SHORTS,                  /* shoes */
+    HAIR,                                                /* fringe */
 };
 #undef ARM_TEX
 #undef LEG_TEX
+/* Dyed linen and leather: the shirt is a muted green, the shorts brown,
+ * the belt darker and the shoes nearly black. The tint multiplies the
+ * generated linen, so the weave still shows through. */
+#define SHIRT_RGB 0x6B7D5F
+#define SHORTS_RGB 0x3E4A5A
+#define BELT_RGB 0x3A2A1F
+#define SHOE_RGB 0x241B16
+static const uint32_t TINT[AVATAR_BOXES] = {
+    SHORTS_RGB, SHIRT_RGB,  SHIRT_RGB,  SHIRT_RGB,  0,          0,        0,        0,          0,          SHIRT_RGB,
+    0,          SHIRT_RGB,  0,          0,          0,          0,        0,        0,          0,          SHIRT_RGB,
+    0,          0,          0,          0,          0,          0,        0,        SHORTS_RGB, SHORTS_RGB, SHORTS_RGB,
+    0,          0,          SHORTS_RGB, SHORTS_RGB, SHORTS_RGB, 0,        0,        SHIRT_RGB,  SHIRT_RGB,  0,
+    0,          SHORTS_RGB, SHORTS_RGB, SHORTS_RGB, SHORTS_RGB, 0,        0,        0,          0,          0,
+    0,          SHORTS_RGB, BELT_RGB,   SHOE_RGB,   SHOE_RGB,   SHOE_RGB, SHOE_RGB, 0,
+};
+#undef SHIRT_RGB
+#undef SHORTS_RGB
+#undef BELT_RGB
+#undef SHOE_RGB
 #define FACE_BOX 5
 #define CHEST_BOX 2
 
@@ -611,6 +643,7 @@ static float pose(const avatar_anim *a, float yaw, float pitch, int dead, float 
         e[i].scale[1] = fabsf(VISUAL[i].y1 - VISUAL[i].y0) * sy;
         e[i].scale[2] = VISUAL[i].d * sz;
         e[i].tex = i == FACE_BOX ? entity_tex(T_SKIN, T_SKIN, T_SKIN, T_FACE) : TEX[i];
+        e[i].tint = TINT[i] ? entity_tint(TINT[i]) : 0;
         e[i].light = light;
         for (int c8 = 0; c8 < 8; c8++) {
             const float v[3] = {(c8 & 1 ? 0.5f : -0.5f) * e[i].scale[0], (c8 & 2 ? 0.5f : -0.5f) * e[i].scale[1],

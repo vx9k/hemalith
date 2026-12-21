@@ -133,6 +133,8 @@ static void test_avatar_boxes(void)
     avatar_build(&a, FEET, 0.0f, 0.0f, 0, 0.8f, e, AVATAR_BOXES);
     /* The face is a front layer, which has 7 bits. */
     CHECK(T_FACE < 128 && (int)(e[FACE].tex >> 24 & 127u) == T_FACE);
+    /* The shirt and shorts are dyed; bare skin is not. */
+    CHECK(e[2].tint != 0 && e[0].tint != 0 && e[FACE].tint == 0);
     for (int i = 0; i < AVATAR_BOXES; i++) {
         CHECK(e[i].light == 0.8f);
         CHECK(e[i].scale[0] > 0.0f && e[i].scale[1] > 0.0f && e[i].scale[2] > 0.0f);
@@ -161,12 +163,107 @@ static void test_avatar_proportions(void)
     CHECK(AVATAR_BOXES > SK_FLESH); /* the drawn body is finer than the ragdoll's */
     CHECK(e[upper].scale[0] > e[fore].scale[0] + 0.01f);
     CHECK(e[fore].scale[0] > e[palm].scale[0] + 0.02f);
-    CHECK(e[thigh].scale[0] > e[shank].scale[0] + 0.02f);
+    CHECK(e[thigh].scale[0] > e[shank].scale[0] + 0.01f);
     CHECK(e[palm].scale[0] < 0.5f * e[palm].scale[2]); /* thin through, wide across */
     CHECK(e[2].scale[0] > e[1].scale[0] && e[0].scale[0] > e[1].scale[0] - 0.02f);
     /* The head is taller than it is wide, as a skull is. */
     CHECK(e[FACE].scale[1] > e[FACE].scale[0] && e[FACE].scale[1] < 1.6f * e[FACE].scale[0]);
     CHECK(fabsf(e[0].pos[1] - e[2].pos[1]) > 0.25f); /* the chest sits above the pelvis */
+}
+
+/* The boxes on a bone after the first one: the sleeve above the upper
+ * arm, the wrist below the forearm, and so on. */
+static int next_box(int first, int bone)
+{
+    for (int i = first + 1; i < AVATAR_BOXES; i++)
+        if (avatar_box_bone(i) == bone) return i;
+    return -1;
+}
+
+/* The base layer is clothing, not skin: a dyed shirt and shorts, a belt
+ * and leather shoes, with the sleeve and short leg boundaries where they
+ * should be. */
+static void test_avatar_clothes(void)
+{
+    entity_instance e[AVATAR_BOXES] = {0};
+    avatar_anim a = moving(0.0f, 0, 0.0f);
+    avatar_build(&a, FEET, 0.0f, 0.0f, 0, 1.0f, e, AVATAR_BOXES);
+    CHECK(e[2].tint != 0 && e[1].tint != 0 && e[0].tint != 0);
+    CHECK(e[FACE].tint == 0 && e[6].tint == 0); /* skin and hair are not dyed */
+    for (int s = 0; s < 2; s++) {
+        const int first = s ? SK_SHOULDER_L : SK_SHOULDER_R;
+        const int sleeve = side_box(SK_SHOULDER_R, SK_SHOULDER_L, s, 0);
+        const int upper = next_box(sleeve, first);
+        CHECK(upper > sleeve);
+        if (upper <= sleeve) continue;
+        CHECK(e[sleeve].tint != 0 && e[upper].tint == 0);
+        /* A short sleeve, not a pauldron: no wider than the arm under it. */
+        CHECK(e[sleeve].scale[0] < e[upper].scale[0] + 0.01f);
+        const int thigh = side_box(SK_HIP_R, SK_HIP_L, s, 0);
+        const int lower = next_box(thigh, s ? SK_HIP_L : SK_HIP_R);
+        CHECK(lower > thigh);
+        if (lower <= thigh) continue;
+        CHECK(e[thigh].tint != 0 && e[lower].tint == e[thigh].tint);
+        CHECK(e[side_box(SK_HIP_R, SK_HIP_L, s, 1)].tint == e[thigh].tint); /* the trouser leg */
+        int shoe = 0;
+        for (int i = 0; i < AVATAR_BOXES; i++)
+            if (avatar_box_bone(i) >= (s ? SK_HIP_L : SK_HIP_R) + 2 &&
+                avatar_box_bone(i) <= (s ? SK_HIP_L : SK_HIP_R) + 3 && e[i].tint != 0)
+                shoe++;
+        CHECK(shoe == 2); /* a shoe on the foot and one on the toes */
+    }
+    /* The two sides are dressed alike; the belt is darker than the shorts. */
+    const int r = side_box(SK_HIP_R, SK_HIP_L, 0, 0), l = side_box(SK_HIP_R, SK_HIP_L, 1, 0);
+    CHECK(e[r].tint == e[l].tint);
+    CHECK(e[0].tint != e[FACE].tint);
+    int belts = 0;
+    for (int i = 0; i < AVATAR_BOXES; i++)
+        if (avatar_box_bone(i) == SK_PELVIS && e[i].tint != 0) belts++;
+    CHECK(belts >= 3); /* the shorts, the seat and the belt */
+    /* The shoe covers the foot and the toes and is wider than the bare
+     * foot; the sleeve covers the top of the upper arm and no more. */
+    for (int s = 0; s < 2; s++) {
+        const int foot_bone = (s ? SK_HIP_L : SK_HIP_R) + 2;
+        const int toe_bone = (s ? SK_HIP_L : SK_HIP_R) + 3;
+        int shoe = -1, bare = -1, toe_shoe = -1;
+        for (int i = 0; i < AVATAR_BOXES; i++) {
+            if (avatar_box_bone(i) == foot_bone) {
+                if (e[i].tint != 0) shoe = i;
+                else bare = i;
+            }
+            if (avatar_box_bone(i) == toe_bone && e[i].tint != 0) toe_shoe = i;
+        }
+        CHECK(shoe >= 0 && bare >= 0 && toe_shoe >= 0);
+        CHECK(e[shoe].scale[0] > e[bare].scale[0] && e[toe_shoe].scale[1] > 0.03f);
+        const int sleeve = side_box(SK_SHOULDER_R, SK_SHOULDER_L, s, 0);
+        const int upper = next_box(sleeve, s ? SK_SHOULDER_L : SK_SHOULDER_R);
+        CHECK(e[sleeve].scale[1] > 0.1f && e[upper].scale[1] > e[sleeve].scale[1]);
+    }
+}
+
+/* Every limb is a chain, not one slab: the upper arm is wider than the
+ * forearm, the thigh than the shin, and the hand and shoe are full-size
+ * rather than stick ends. */
+static void test_avatar_limbs(void)
+{
+    entity_instance e[AVATAR_BOXES] = {0};
+    avatar_anim a = moving(0.0f, 0, 0.0f);
+    avatar_build(&a, FEET, 0.0f, 0.0f, 0, 1.0f, e, AVATAR_BOXES);
+    const int upper = side_box(SK_SHOULDER_R, SK_SHOULDER_L, 0, 0);
+    const int fore = side_box(SK_SHOULDER_R, SK_SHOULDER_L, 0, 1);
+    const int palm = side_box(SK_SHOULDER_R, SK_SHOULDER_L, 0, 2);
+    const int thigh = side_box(SK_HIP_R, SK_HIP_L, 0, 0);
+    const int shin = side_box(SK_HIP_R, SK_HIP_L, 0, 1);
+    CHECK(e[upper].scale[0] > e[fore].scale[0] + 0.02f);
+    CHECK(e[fore].scale[0] > e[palm].scale[0] + 0.02f);
+    CHECK(e[palm].scale[2] > 0.1f && e[palm].scale[1] > 0.08f);
+    CHECK(e[thigh].scale[0] > e[shin].scale[0] + 0.01f);
+    CHECK(e[shin].scale[0] > 0.1f);
+    /* The foot is a shoe, wide enough to stand on, not a bare stamp. */
+    int foot = -1;
+    for (int i = 0; i < AVATAR_BOXES; i++)
+        if (avatar_box_bone(i) == SK_HIP_R + 2 && e[i].tint != 0) foot = i;
+    CHECK(foot >= 0 && e[foot].scale[0] > 0.11f && e[foot].scale[2] > 0.1f);
 }
 
 /* At toe-off the toes stay on the ground while the heel lifts; at heel
@@ -1215,6 +1312,8 @@ void test_avatar_all(void)
     test_avatar_textures();
     test_avatar_boxes();
     test_avatar_proportions();
+    test_avatar_clothes();
+    test_avatar_limbs();
     test_avatar_toe();
     test_avatar_stands();
     test_avatar_flight();
