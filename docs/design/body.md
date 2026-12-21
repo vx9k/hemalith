@@ -216,6 +216,23 @@ game-modes series lands rebinding.
 
 ## 5. Drawing the body
 
+- **The drawn body is finer than the ragdoll.** `avatar.c` has its own
+  table of 52 boxes (`VISUAL`) rather than the 35 coarse boxes
+  `skeleton.c` gives the ragdoll: tapered upper arms and forearms, a
+  flat hand, thighs and calves with a belly, a chest plate, deltoids,
+  brows and ears. Only the ragdoll's boxes collide, so the extra detail
+  costs nothing in physics and the two can change independently. The
+  figure still stands on its lowest drawn point, so a box cannot sink
+  into the ground.
+- **A run leaves the ground.** `air_lift` raises the whole figure by up
+  to 8 cm between toe-off and the next contact (the two flight windows
+  of the run's stride), while a walk and a sneak always keep a foot
+  down. The toes stay on the ground through toe-off by turning at the
+  metatarsophalangeal joint as the ankle plantar-flexes, so the heel
+  lifts over them rather than the whole rigid foot.
+- `avatar_build` still takes the posture state and the joint-angle
+  target, and the first-person body and the posed eyes follow the same
+  flight lift as the third-person figure.
 - `avatar_build` takes the posture state and the joint-angle target
   instead of its `dead` flag, for the player and for remote players
   (posture goes into the player state message, a `NET_PROTOCOL` bump).

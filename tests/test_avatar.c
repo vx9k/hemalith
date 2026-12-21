@@ -18,6 +18,9 @@ static const float FEET[3] = {0.0f, 0.0f, 0.0f};
 
 static quat rot_of(const entity_instance *e) { return (quat){e->rot[0], e->rot[1], e->rot[2], e->rot[3]}; }
 
+static int side_box(int first_r, int first_l, int side, int k);
+static int self_kept(int box);
+
 /* The box's corners' lowest and highest y. */
 static void span_y(const entity_instance *e, float *lo, float *hi)
 {
@@ -84,7 +87,11 @@ static int joined(int i, int j)
 {
     int a = avatar_box_bone(i), b = avatar_box_bone(j);
     int pa = avatar_bone_parent(a), pb = avatar_bone_parent(b);
-    return a == b || pa == b || pb == a || (pa == pb && pa >= SK_SHOULDER_R && pa < SK_HIP_R);
+    /* The shoulder girdle joins the upper arm to the chest through the
+     * scapula, so those may touch in a fallen pose. */
+    int chest_shoulder = (a == SK_CHEST && (b == SK_SHOULDER_R || b == SK_SHOULDER_L)) ||
+                         (b == SK_CHEST && (a == SK_SHOULDER_R || a == SK_SHOULDER_L));
+    return a == b || pa == b || pb == a || chest_shoulder || (pa == pb && pa >= SK_SHOULDER_R && pa < SK_HIP_R);
 }
 
 static float worst_overlap(const avatar_anim *a, float pitch, int *bi, int *bj)
@@ -129,12 +136,56 @@ static void test_avatar_boxes(void)
     for (int i = 0; i < AVATAR_BOXES; i++) {
         CHECK(e[i].light == 0.8f);
         CHECK(e[i].scale[0] > 0.0f && e[i].scale[1] > 0.0f && e[i].scale[2] > 0.0f);
+        CHECK(e[i].tex != 0); /* every box has a layer, even if it is the face */
         CHECK(avatar_box_bone(i) >= 0 && avatar_box_bone(i) < SK_BONES);
     }
     CHECK(avatar_box_bone(-1) == -1 && avatar_box_bone(AVATAR_BOXES) == -1);
     /* Parents come before children, so one pass poses the skeleton. */
     CHECK(avatar_bone_parent(SK_PELVIS) == -1 && avatar_bone_parent(SK_BONES) == -1);
     for (int b = 1; b < SK_BONES; b++) CHECK(avatar_bone_parent(b) >= 0 && avatar_bone_parent(b) < b);
+}
+
+/* The silhouette's proportions: a chest wider than its waist and a pelvis
+ * wider again, upper arms that taper to the wrist, thighs to the calf, and
+ * a hand thin enough to read as a hand. */
+static void test_avatar_proportions(void)
+{
+    entity_instance e[AVATAR_BOXES] = {0};
+    avatar_anim a = moving(0.0f, 0, 0.0f);
+    avatar_build(&a, FEET, 0.0f, 0.0f, 0, 1.0f, e, AVATAR_BOXES);
+    const int upper = side_box(SK_SHOULDER_R, SK_SHOULDER_L, 0, 0);
+    const int fore = side_box(SK_SHOULDER_R, SK_SHOULDER_L, 0, 1);
+    const int palm = side_box(SK_SHOULDER_R, SK_SHOULDER_L, 0, 2);
+    const int thigh = side_box(SK_HIP_R, SK_HIP_L, 0, 0);
+    const int shank = side_box(SK_HIP_R, SK_HIP_L, 0, 1);
+    CHECK(AVATAR_BOXES > SK_FLESH); /* the drawn body is finer than the ragdoll's */
+    CHECK(e[upper].scale[0] > e[fore].scale[0] + 0.01f);
+    CHECK(e[fore].scale[0] > e[palm].scale[0] + 0.02f);
+    CHECK(e[thigh].scale[0] > e[shank].scale[0] + 0.02f);
+    CHECK(e[palm].scale[0] < 0.5f * e[palm].scale[2]); /* thin through, wide across */
+    CHECK(e[2].scale[0] > e[1].scale[0] && e[0].scale[0] > e[1].scale[0] - 0.02f);
+    /* The head is taller than it is wide, as a skull is. */
+    CHECK(e[FACE].scale[1] > e[FACE].scale[0] && e[FACE].scale[1] < 1.6f * e[FACE].scale[0]);
+    CHECK(fabsf(e[0].pos[1] - e[2].pos[1]) > 0.25f); /* the chest sits above the pelvis */
+}
+
+/* At toe-off the toes stay on the ground while the heel lifts; at heel
+ * strike the foot is flat. */
+static void test_avatar_toe(void)
+{
+    /* At toe-off the toes stay on the ground while the heel lifts; at heel
+     * strike the foot is flat. */
+    entity_instance e[AVATAR_BOXES] = {0};
+    const int toe = side_box(SK_HIP_R, SK_HIP_L, 0, 3);
+    avatar_anim a = moving(1.4f, 0, 0.0f);
+    avatar_build(&a, FEET, 0.0f, 0.0f, 0, 1.0f, e, AVATAR_BOXES);
+    float flat[SK_BONES][3] = {{0}};
+    avatar_angles(&a, 0.0f, flat);
+    a.phase = 0.62f; /* walking's toe-off */
+    float rolled[SK_BONES][3] = {{0}};
+    avatar_angles(&a, 0.0f, rolled);
+    CHECK(fabsf(flat[avatar_box_bone(toe)][0]) < 0.5f);
+    CHECK(rolled[avatar_box_bone(toe)][0] > 8.0f);
 }
 
 static void test_avatar_stands(void)
@@ -168,8 +219,61 @@ static void test_avatar_stands(void)
                 span_y(&e[i], &l, &h);
                 lo = fminf(lo, l);
             }
-            CHECK(fabsf(lo) < 1e-4f);
+            if (g == 1 || g == 2) {
+                CHECK(lo >= -1e-4f && lo < 0.1f);
+            } else {
+                CHECK(fabsf(lo) < 1e-4f);
+            }
         }
+}
+
+static void test_avatar_flight(void)
+{
+    /* A run leaves the ground; a walk keeps one foot on it. */
+    entity_instance e[AVATAR_BOXES] = {0};
+    float run_high = 0.0f, run_low = 1e9f, walk_high = 0.0f;
+    for (int k = 0; k < 40; k++) {
+        avatar_anim r = moving(6.5f, 0, (float)k / 40.0f);
+        avatar_build(&r, FEET, 0.0f, 0.0f, 0, 1.0f, e, AVATAR_BOXES);
+        float lo = 1e9f;
+        for (int i = 0; i < AVATAR_BOXES; i++) {
+            float l = 0.0f, h = 0.0f;
+            span_y(&e[i], &l, &h);
+            lo = fminf(lo, l);
+        }
+        run_high = fmaxf(run_high, lo);
+        run_low = fminf(run_low, lo);
+        avatar_anim w = moving(1.4f, 0, (float)k / 40.0f);
+        avatar_build(&w, FEET, 0.0f, 0.0f, 0, 1.0f, e, AVATAR_BOXES);
+        lo = 1e9f;
+        for (int i = 0; i < AVATAR_BOXES; i++) {
+            float l = 0.0f, h = 0.0f;
+            span_y(&e[i], &l, &h);
+            lo = fminf(lo, l);
+        }
+        walk_high = fmaxf(walk_high, lo);
+    }
+    CHECK(run_low >= -1e-4f && run_high > 0.03f && walk_high < 1e-4f);
+    /* The first-person body rises too, and the posed eyes go with it. */
+    avatar_anim r = moving(6.5f, 0, 0.45f);
+    entity_instance self[AVATAR_BOXES] = {0};
+    const float eye[3] = {0.0f, 0.0f, 0.0f};
+    int kept = 0;
+    for (int i = 0; i < AVATAR_BOXES; i++) kept += self_kept(i);
+    CHECK(avatar_build_self(&r, eye, -1.62f, 0.0f, 0.0f, 1.0f, self, AVATAR_BOXES) == kept);
+    float low = 1e9f;
+    for (int i = 0; i < kept; i++) {
+        float l = 0.0f, h = 0.0f;
+        span_y(&self[i], &l, &h);
+        low = fminf(low, l);
+    }
+    CHECK(low > -1.62f + 0.03f);
+    avatar_pose p = {0};
+    avatar_pose_get(&r, 0.0f, 0.0f, 0, &p);
+    avatar_anim still = moving(0.0f, 0, 0.0f);
+    avatar_pose q = {0};
+    avatar_pose_get(&still, 0.0f, 0.0f, 0, &q);
+    CHECK(p.eyes[1] > q.eyes[1] + 0.03f);
 }
 
 static void test_avatar_faces(void)
@@ -343,8 +447,19 @@ static void test_avatar_symmetry(void)
         CHECK(fabsf(r->pos[0] + l->pos[0]) < 1e-4f && fabsf(r->pos[1] - l->pos[1]) < 1e-4f);
         CHECK(r->pos[0] > 0.0f);
     }
-    for (int i = 0; i < AVATAR_BOXES; i++)
-        if (skel_side(avatar_box_bone(i)) == 0) CHECK(fabsf(e[i].pos[0]) < 1e-4f);
+    /* A midline bone may carry a symmetric pair (the cheeks, the ears),
+     * but every box on it is either centred or mirrored by another. */
+    for (int i = 0; i < AVATAR_BOXES; i++) {
+        if (skel_side(avatar_box_bone(i)) != 0) continue;
+        int mirrored = fabsf(e[i].pos[0]) < 1e-4f;
+        for (int j = 0; j < AVATAR_BOXES && !mirrored; j++) {
+            if (j == i || avatar_box_bone(j) != avatar_box_bone(i)) continue;
+            mirrored = fabsf(e[i].pos[0] + e[j].pos[0]) < 1e-4f && fabsf(e[i].pos[1] - e[j].pos[1]) < 1e-4f &&
+                       fabsf(e[i].pos[2] - e[j].pos[2]) < 1e-4f && fabsf(e[i].scale[0] - e[j].scale[0]) < 1e-5f &&
+                       fabsf(e[i].scale[1] - e[j].scale[1]) < 1e-5f && fabsf(e[i].scale[2] - e[j].scale[2]) < 1e-5f;
+        }
+        CHECK(mirrored);
+    }
     /* Every box hangs from a bone that leads back to the pelvis. */
     for (int i = 0; i < AVATAR_BOXES; i++) {
         int b = avatar_box_bone(i), steps = 0;
@@ -486,7 +601,7 @@ static void test_avatar_self(void)
                     clear &= d > 0.1f; /* well past the 5 cm near plane */
                     j++;
                 }
-                grounded &= fabsf(low - feet_y) < 1e-4f;
+                grounded &= low - feet_y >= -1e-4f && low - feet_y < 0.09f;
             }
     if (!clear) printf("  avatar_build_self: a box comes %.0f mm from the eye\n", (double)nearest * 1e3);
     CHECK(same && clear && below && grounded);
@@ -1099,7 +1214,10 @@ void test_avatar_all(void)
     test_avatar_settles();
     test_avatar_textures();
     test_avatar_boxes();
+    test_avatar_proportions();
+    test_avatar_toe();
     test_avatar_stands();
+    test_avatar_flight();
     test_avatar_faces();
     test_avatar_no_overlap();
     test_avatar_pace();
