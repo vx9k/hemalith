@@ -483,8 +483,8 @@ static void controls_screen(ctx *c)
  * index into HEALTH_DEBUG_KINDS through m->debug_kind. */
 _Static_assert(HDBG_TARGET_COUNT <= MENU_DEBUG_TARGETS, "raise MENU_DEBUG_TARGETS");
 /* Every target, the longest page of entries, Heal and Back each hold a
- * hover slot; 16 is more than any target's page. */
-_Static_assert(HDBG_TARGET_COUNT + 16 + 2 <= MENU_MAX_ITEMS, "raise MENU_MAX_ITEMS for the debug health screen");
+ * hover slot; 19 is more than any target's page. */
+_Static_assert(HDBG_TARGET_COUNT + 19 + 2 <= MENU_MAX_ITEMS, "raise MENU_MAX_ITEMS for the debug health screen");
 
 static const uint32_t SEV_COL[4] = {PAL_SEV0, PAL_SEV1, PAL_SEV2, PAL_SEV3};
 

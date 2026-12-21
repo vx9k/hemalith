@@ -468,6 +468,35 @@ Myocardial infarction:
   timing is `conduction.c`'s own. `src/ui/heart_view.c`,
   `tests/test_heart_view.c`.
 
+### Health: the spinal cord
+
+- Steven C. Kirshblum, Stephen P. Burns, Fin Biering-Sørensen, William
+  Donovan, Daniel E. Graves, Amitabh Jha, Mark Johansen, Linda Jones,
+  Andrei Krassioukov, M. J. Mulcahey, Mary Schmidt-Read and W. Waring,
+  "International standards for neurological classification of spinal cord
+  injury (revised 2011)", *The Journal of Spinal Cord Medicine*
+  34(6):535–546, 2011.
+  <https://doi.org/10.1179/204577211X13207446293695>. The neurological
+  levels C1–S5, the key myotomes (C5 elbow flexion through S1 ankle
+  plantar flexion) and the complete/incomplete distinction that map a
+  lesion to the strength left below it. `src/health/health.c`,
+  `tests/test_spinal.c`.
+- Julio C. Furlan and Michael G. Fehlings, "Cardiovascular complications
+  after acute spinal cord injury: pathophysiology, diagnosis, and
+  management", *Neurosurgical Focus* 25(5):E13, 2008.
+  <https://doi.org/10.3171/FOC.2008.25.11.E13>. That a cervical or
+  high-thoracic lesion (T6 or above) deprives the cord of supraspinal
+  sympathetic control, leaving vasodilation, venous pooling and a pulse
+  the vagus can slow without opposition: neurogenic shock.
+  `src/health/autonomic.c`, `src/health/health.c`, `tests/test_spinal.c`.
+- Andrei V. Krassioukov and Victoria E. Claydon, "The clinical problems in
+  cardiovascular control following spinal cord injury: an overview", in
+  *Autonomic Dysfunction After Spinal Cord Injury*, Progress in Brain
+  Research 152:223–229, 2006.
+  <https://doi.org/10.1016/S0079-6123(05)52014-4>. That the acute
+  neurogenic shock gives way to persistent orthostatic intolerance rather
+  than to normal control, which sets the residual tone loss the model
+  keeps after the first days. `src/health/health.c`.
 ### Body: the skeleton
 
 - Paolo de Leva, "Adjustments to Zatsiorsky-Seluyanov's segment inertia

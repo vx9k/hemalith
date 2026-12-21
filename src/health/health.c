@@ -712,6 +712,10 @@ void health_fall(health *h, double dv, double cushion)
         chest_injury(h, (v - 10.0f) / 7.0f * (0.6f + 0.6f * frand(h)));
     }
     if (v > 11.0f) head_injury(h, (v - 11.0f) / 9.0f * (0.5f + 0.7f * frand(h)));
+    /* A hard landing on the head or feet can burst a cervical vertebra
+     * and crush the cord. The threshold is the impact speed that starts
+     * to fracture the spine in the model; a fall from about 16 m. */
+    if (v >= 16.0f) health_spinal_injure(h, SPINE_C5, 1);
 }
 
 void health_blunt(health *h, int part, double dv)
@@ -726,6 +730,89 @@ void health_blunt(health *h, int part, double dv)
     case BP_ABDOMEN: abdomen_injury(h, s); break;
     default: limb_injury(h, part, s); break;
     }
+    /* The spine fails at the impact that also bruises the part over it:
+     * the neck under a head blow, the thoracic cord under the chest, the
+     * lumbar roots under the abdomen. */
+    if (part == BP_HEAD && dv >= 24.0) health_spinal_injure(h, SPINE_C5, 1);
+    else if (part == BP_CHEST && dv >= 30.0) health_spinal_injure(h, SPINE_T4, 1);
+    else if (part == BP_ABDOMEN && dv >= 32.0) health_spinal_injure(h, SPINE_L1, 1);
+}
+
+/* The neurological level a lesion takes its strength from. The key
+ * myotomes are C5 elbow flexion, C6 wrist extension, C7 elbow extension,
+ * C8 finger flexion, T1 finger abduction, L2 hip flexion, L3 knee
+ * extension, L4 ankle dorsiflexion, L5 long-toe extension and S1 ankle
+ * plantar flexion (Kirshblum et al. 2011, CREDITS.md). The model lumps
+ * each limb into one strength, so the values between those levels are a
+ * smooth estimate, not a grade for every muscle. */
+static float spine_arm_strength(int level)
+{
+    if (level <= SPINE_C4) return 0.0f;
+    if (level == SPINE_C5) return 0.40f;
+    if (level == SPINE_C6) return 0.55f;
+    if (level == SPINE_C7) return 0.70f;
+    if (level == SPINE_C8) return 0.85f;
+    return 1.0f;
+}
+
+static float spine_leg_strength(int level)
+{
+    if (level <= SPINE_T12) return 0.0f;
+    if (level == SPINE_L1) return 0.15f;
+    if (level == SPINE_L2) return 0.35f;
+    if (level == SPINE_L3) return 0.55f;
+    if (level == SPINE_L4) return 0.75f;
+    if (level == SPINE_L5) return 0.90f;
+    return 1.0f;
+}
+
+static float spine_trunk_strength(int level)
+{
+    if (level <= SPINE_C4) return 0.30f;
+    if (level <= SPINE_T5) return 0.45f;
+    if (level <= SPINE_T12) return 0.70f;
+    return 1.0f;
+}
+
+float health_spinal_strength(const health *h, int part)
+{
+    if (!h->spine_level || h->spine_level >= SPINE_COUNT || h->spine_level == SPINE_NONE) return 1.0f;
+    float s = 1.0f;
+    if (part == BP_LARM || part == BP_RARM) s = spine_arm_strength(h->spine_level);
+    else if (part == BP_LLEG || part == BP_RLEG) s = spine_leg_strength(h->spine_level);
+    else if (part == BP_CHEST || part == BP_ABDOMEN) s = spine_trunk_strength(h->spine_level);
+    /* An incomplete lesion leaves a share of the pathways: the cord below
+     * it still carries some voluntary drive. */
+    if (!h->spine_complete) s = 0.35f + 0.65f * s;
+    return s;
+}
+
+const char *health_spine_name(int level)
+{
+    static const char *const NAMES[SPINE_COUNT] = {
+        NULL, "C1", "C2",  "C3",  "C4",  "C5", "C6", "C7", "C8", "T1", "T2", "T3", "T4", "T5", "T6", "T7",
+        "T8", "T9", "T10", "T11", "T12", "L1", "L2", "L3", "L4", "L5", "S1", "S2", "S3", "S4", "S5",
+    };
+    return level > SPINE_NONE && level < SPINE_COUNT ? NAMES[level] : NULL;
+}
+
+void health_spinal_injure(health *h, int level, int complete)
+{
+    if (h->dead || level <= SPINE_NONE || level >= SPINE_COUNT) return;
+    if (h->spine_level == level && h->spine_complete == (complete != 0)) return;
+    h->spine_level = level;
+    h->spine_complete = complete != 0;
+    /* The sympathetic preganglionic neurons sit in T1 to L2 and lose their
+     * supraspinal drive below the lesion. A lesion at T6 or above takes the
+     * splanchnic bed and, at the cervical levels, the cardiac accelerators
+     * too: vasodilation, venous pooling and a pulse the vagus alone slows
+     * (Furlan & Fehlings 2008, CREDITS.md). */
+    const int high = level <= SPINE_T6;
+    h->spine_shock = high ? (h->spine_complete ? 1.0f : 0.55f) : 0.0f;
+    h->hurt_flash = maxf(h->hurt_flash, 0.4f);
+    health_log(h, "%s spinal cord injury at %s", h->spine_complete ? "Complete" : "Incomplete",
+               health_spine_name(level));
+    if (h->spine_shock > 0.1f) health_log(h, "Neurogenic shock");
 }
 
 /* Commotio cordis (Link et al. 1998 and 2003, CREDITS.md): in swine, a
@@ -3606,6 +3693,21 @@ float health_qtc(const health *h)
 
 /* Diarrhoea, vomiting (above) and drink waste potassium and magnesium;
  * meals bring them back, and the kidneys clear an injection's extra. */
+/* Neurogenic shock is the acute loss of sympathetic tone after a high
+ * lesion. The isolated cord slowly regains some resting tone, but the
+ * supraspinal control does not return: a quarter of the loss stays as
+ * the chronic orthostatic intolerance of a high injury (Krassioukov &
+ * Claydon 2006, CREDITS.md). The e-folding is six game hours, so the
+ * first hours are the dangerous ones. */
+#define SPINE_SHOCK_TAU 6.0f
+static void step_spine(health *h, float gh)
+{
+    if (h->spine_level == SPINE_NONE || h->spine_shock <= 0.0f) return;
+    const float floor = h->spine_level <= SPINE_T6 ? 0.25f : 0.0f;
+    h->spine_shock = floor + (h->spine_shock - floor) * expf(-gh / SPINE_SHOCK_TAU);
+    if (h->spine_shock < 0.01f) h->spine_shock = 0.0f;
+}
+
 static void step_salts(health *h, float gh)
 {
     if (h->gut_upset > 0.0f) {
@@ -4208,6 +4310,7 @@ void health_step(health *h, const health_env *e, double dt)
     step_drugs(h, fdt, gh, awake, e->posture.given ? e->posture.lying : HEALTH_UPRIGHT);
     step_burns(h, gh);
     step_crush(h, gh, dehyd);
+    step_spine(h, gh);
 
     /* ---- circulation: the nerves, then the heart's timing, then the blood
      * itself (autonomic.c, conduction.c, circulation.c). */
@@ -4252,6 +4355,7 @@ void health_step(health *h, const health_env *e, double dt)
     ai.brain_flow = h->brain_flow / brain_want;
     ai.gain = h->base.baro_gain;
     ai.noise_amp = h->base.vary ? h->base.symp_noise : 0.0f;
+    ai.neurogenic = h->spine_shock;
     ai.brain_ok = h->organ[ORG_BRAIN] >= 0.15f;
     autonomic_out ao = {0};
     /* A trained heart rests on more vagal tone. */
@@ -4692,9 +4796,14 @@ health_limits health_get_limits(const health *h)
         f *= 0.4f + 0.6f * p->integrity;
         f *= 1.0f - 0.6f * p->crush;
         if (p->burn >= 2) f *= 1.0f - 0.4f * p->burn_area; /* tight, raw skin over the joints */
+        f *= health_spinal_strength(h, BP_LLEG + k);
         leg[k] = f;
     }
-    float mob = maxf(sqrtf(leg[0] * leg[1]), 0.12f);
+    /* A complete thoracic lesion leaves nothing below it to walk on; a
+     * partial one leaves a share. The floor the old model put under a hurt
+     * leg would let a paralysed body still shuffle. */
+    float mob = sqrtf(leg[0] * leg[1]);
+    mob = mob < 0.03f ? 0.0f : maxf(mob, 0.12f);
     float sys = 1.0f;
     float dehyd = dehydration(h);
     if (h->wbal < 0.05f * WPRIME) sys *= 0.55f;
@@ -4728,7 +4837,8 @@ health_limits health_get_limits(const health *h)
     int arms_ok = 0;
     for (int k = BP_LARM; k <= BP_RARM; k++) {
         const body_part *p = &h->part[k];
-        arms_ok += !(p->fracture && !p->splinted) && !p->dislocated && p->crush < 0.6f && p->crush_load <= 0.0f;
+        arms_ok += !(p->fracture && !p->splinted) && !p->dislocated && p->crush < 0.6f && p->crush_load <= 0.0f &&
+                   health_spinal_strength(h, k) >= 0.30f;
     }
     l.can_act = arms_ok > 0;
     l.has_control = 1;
@@ -4804,6 +4914,9 @@ const health_debug_kind HEALTH_DEBUG_KINDS[HEALTH_DEBUG_COUNT] = {
     {"aortic-leak", "Aortic regurgitation", HDBG_SYSTEMIC, BP_CHEST, ORG_LUNGS},
     {"mitral-stenosis", "Mitral stenosis (severe)", HDBG_SYSTEMIC, BP_CHEST, ORG_LUNGS},
     {"mitral-leak", "Mitral regurgitation", HDBG_SYSTEMIC, BP_CHEST, ORG_LUNGS},
+    {"spine", "Spinal cord injury (C5)", HDBG_SYSTEMIC, BP_HEAD, -1},
+    {"spine-t", "Spinal cord injury (T4)", HDBG_SYSTEMIC, BP_HEAD, -1},
+    {"spine-l", "Spinal cord injury (L2)", HDBG_SYSTEMIC, BP_HEAD, -1},
 };
 
 int health_debug_find(const char *name)
@@ -4975,6 +5088,9 @@ void health_injure(health *h, int kind, int part)
         aorta_tear(h, kind == 53 ? AD_TYPE_A : AD_TYPE_B);
         if (h->ad_type != AD_NONE) h->ad_arm = kind == 53 ? BP_RARM : BP_LARM;
         break;
+    case 62: health_spinal_injure(h, SPINE_C5, 1); break; /* spine */
+    case 63: health_spinal_injure(h, SPINE_T4, 1); break; /* spine-t */
+    case 64: health_spinal_injure(h, SPINE_L2, 1); break; /* spine-l */
     default: break;
     }
 }
@@ -5019,6 +5135,8 @@ void health_debug_describe(const health *h, int target, char *buf, size_t n)
     if (target == HDBG_TARGET_BODY) {
         cat(buf, n, &len, "HR %.0f  BP %.0f/%.0f  SpO2 %d%%  core %.1f" DEG "C  blood %.2f L", (double)h->hr,
             (double)h->sbp, (double)h->dbp, health_spo2_reading(h), (double)h->temp, (double)h->blood);
+        if (h->spine_level != SPINE_NONE)
+            cat(buf, n, &len, "  %s spinal cord injury", h->spine_complete ? "complete" : "incomplete");
         return;
     }
     if (target >= HDBG_TARGET_ORGAN) {
@@ -5130,6 +5248,11 @@ static void status_structure(const health *h, int part, status_text *s)
         status_add(s, 2, "%s fracture%s", p->fracture == FX_OPEN ? "open" : "closed", p->splinted ? " (splinted)" : "");
     if (p->dislocated) status_add(s, 2, "dislocated %s", p->dislocated == DISLOC_ELBOW ? "elbow" : "shoulder");
     if (p->sprain > 0.05f) status_add(s, 1, "sprain%s", p->splinted ? " (braced)" : "");
+    if ((is_arm(part) || is_leg(part)) && h->spine_level != SPINE_NONE) {
+        const float strength = health_spinal_strength(h, part);
+        if (strength < 0.05f) status_add(s, 2, "paralysed (%s injury)", health_spine_name(h->spine_level));
+        else if (strength < 0.85f) status_add(s, 1, "weak (%s injury)", health_spine_name(h->spine_level));
+    }
 }
 
 /* Cuts, grazes, burns, cold injury and infection. */
@@ -5499,6 +5622,9 @@ static const wire_field HEALTH_FIELDS[] = {
     H(concussion),
     H(confusion),
     H(anoxic),
+    WIRE_I32R(health, spine_level, 0, SPINE_S5),
+    WIRE_I32R(health, spine_complete, 0, 1),
+    H(spine_shock),
     H(pain),
     H(painkiller),
     H(pk_load),

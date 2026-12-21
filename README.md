@@ -755,9 +755,9 @@ hemalith [--seed N] [--radius 2-32] [--size WxH] [--no-vsync]
 - `--hurt` starts you injured, to try treatments or take screenshots: a
   comma list of names (`--help` lists them all: bleeds, fractures, burns
   of each degree, frostbite, dislocation, crush, infection, hypothermia,
-  hyperthermia, pain, shock, sepsis and cardiac arrest, plus `vest` and
-  `cpr` to start with the defibrillator vest or the compression device
-  on). The injury names, as buttons, are
+  hyperthermia, pain, shock, sepsis, spinal cord injury and cardiac
+  arrest, plus `vest` and `cpr` to start with the defibrillator vest or
+  the compression device on). The injury names, as buttons, are
   what the debug health menu (F3, then K) picks from, to trigger any of
   them on a live body and to heal.
 - For very weak devices start with `--radius 4`. `--demo` builds a tower

@@ -51,6 +51,7 @@ typedef struct {
     float brain_flow;           /* the brain's blood flow over its resting flow */
     float gain;                 /* x baroreflex gain (constitution) */
     float noise_amp;            /* x sympathetic fluctuation (constitution) */
+    float neurogenic;           /* 0..1 sympathetic outflow cut by a high spinal cord injury */
     int brain_ok;               /* 0: the brainstem has failed */
 } autonomic_input;
 

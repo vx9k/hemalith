@@ -107,6 +107,44 @@ typedef enum { WOUND_CUT, WOUND_OPEN_FRACTURE, WOUND_ABRASION, WOUND_BURN, WOUND
 typedef enum { DISLOC_NONE, DISLOC_SHOULDER, DISLOC_ELBOW } dislocation_kind;
 typedef enum { FROST_NONE, FROST_NIP, FROST_SUPERFICIAL, FROST_DEEP } frostbite_stage;
 typedef enum { BANDAGE_NONE, BANDAGE_STERILE, BANDAGE_IMPROVISED } bandage_kind;
+/* The neurological level of a spinal cord injury (ISNCSCI: C1 to C8,
+ * T1 to T12, L1 to L5, S1 to S5). The cord below a complete lesion
+ * reaches the muscles no more; a lesion at T6 or above also takes the
+ * sympathetic outflow, which is neurogenic shock. */
+typedef enum {
+    SPINE_NONE = 0,
+    SPINE_C1,
+    SPINE_C2,
+    SPINE_C3,
+    SPINE_C4,
+    SPINE_C5,
+    SPINE_C6,
+    SPINE_C7,
+    SPINE_C8,
+    SPINE_T1,
+    SPINE_T2,
+    SPINE_T3,
+    SPINE_T4,
+    SPINE_T5,
+    SPINE_T6,
+    SPINE_T7,
+    SPINE_T8,
+    SPINE_T9,
+    SPINE_T10,
+    SPINE_T11,
+    SPINE_T12,
+    SPINE_L1,
+    SPINE_L2,
+    SPINE_L3,
+    SPINE_L4,
+    SPINE_L5,
+    SPINE_S1,
+    SPINE_S2,
+    SPINE_S3,
+    SPINE_S4,
+    SPINE_S5,
+    SPINE_COUNT
+} spine_level;
 
 typedef enum {
     DEATH_NONE,
@@ -360,7 +398,7 @@ typedef struct health {
     float
         sa_reserve; /* 0..1 the sinus node's reserve for a surge past base.hr_max: spent in seconds, back in minutes */
     int rhythm;
-    float arrest_time;                /* s without circulation */
+    float arrest_time; /* s without circulation */
     float vf_coarse; /* 0..1: VF's amplitude, 1 when it starts, fading as the myocardium tires */
     float cpr_since; /* s since the last chest compression, large when none */
     int last_beat_pvc; /* the last beat was an ectopic one */
@@ -384,10 +422,10 @@ typedef struct health {
     /* Respiration. */
     float rr, breath_phase;
     int breathing;
-    float o2_store;                   /* L of O2 in lungs + blood reserve */
+    float o2_store; /* L of O2 in lungs + blood reserve */
     float pao2, sao2, spo2_shown, paco2, etco2;
-    float lung_water;                 /* L aspirated */
-    float pneumothorax;               /* 0..1 lung collapsed */
+    float lung_water; /* L aspirated */
+    float pneumothorax; /* 0..1 lung collapsed */
     float ptx_tension; /* mmHg trapped air holds the chest above its normal pressure */
     int ptx_valve; /* ptx_valve_kind: how air gets in and out of the chest */
     float peri_ml; /* mL of blood in the pericardial sac (tamponade) */
@@ -422,12 +460,12 @@ typedef struct health {
     float apnea_time, gasp_timer;
 
     /* Metabolism and temperature. */
-    float power;                      /* W metabolic */
-    float vo2;                        /* L/min */
-    float wbal;                       /* J of anaerobic reserve */
-    float lactate;                    /* mmol/L */
-    float shock_debt;                 /* minutes of starved tissue: past ~3, shock turns irreversible */
-    float temp;                       /* core, degrees C */
+    float power; /* W metabolic */
+    float vo2; /* L/min */
+    float wbal; /* J of anaerobic reserve */
+    float lactate; /* mmol/L */
+    float shock_debt; /* minutes of starved tissue: past ~3, shock turns irreversible */
+    float temp; /* core, degrees C */
     float vaso; /* 0 vasoconstricted .. 1 dilated skin */
     float pressor; /* 0..1, vasopressin and angiotensin II released by a falling volume */
     float sweat_w; /* W of sweat being evaporated */
@@ -457,15 +495,22 @@ typedef struct health {
     float fitness; /* 0..1 training: built by hard exercise over game days, fading over weeks without */
 
     /* Nervous system. */
-    float brain_o2;                   /* 0..1 of normal cerebral oxygen delivery */
-    float ich;                        /* mL intracranial blood */
-    float ich_rate;                   /* mL/min */
-    float icp;                        /* mmHg */
-    float concussion;                 /* s of unconsciousness left */
-    float confusion;                  /* s of confusion left */
+    float brain_o2; /* 0..1 of normal cerebral oxygen delivery */
+    float ich; /* mL intracranial blood */
+    float ich_rate; /* mL/min */
+    float icp; /* mmHg */
+    float concussion; /* s of unconsciousness left */
+    float confusion; /* s of confusion left */
     float anoxic; /* 0..1 brain hurt by poor flow: confusion, lapses, slow, weak; heals over days */
-    float pain;                       /* 0..10 perceived */
-    float painkiller, antibiotic;     /* game hours of effect left */
+    /* A spinal cord injury: its neurological level, whether the lesion is
+     * complete, and the sympathetic tone it has taken (neurogenic shock,
+     * 0..1). The level is permanent; the shock is the acute phase and
+     * eases over the first days. */
+    int spine_level; /* spine_level */
+    int spine_complete;
+    float spine_shock;
+    float pain; /* 0..10 perceived */
+    float painkiller, antibiotic; /* game hours of effect left */
     float pk_load; /* painkiller doses (1 g) still in the liver's daily budget */
     float hepatotox; /* liver function still to be lost to an overdose (0..1) */
     float gut_upset; /* game hours of diarrhoea left (antibiotics with nothing to treat) */
@@ -492,7 +537,7 @@ typedef struct health {
     float fear; /* 0..1 felt now */
     float fear_ref; /* slow reference a sudden fright is measured against */
     float dark; /* 0..1 how dark it is to the eyes, which take a while to adjust */
-    float sepsis;                     /* 0..1 */
+    float sepsis; /* 0..1 */
     int conscious; /* consciousness, the step the level is on */
     float level; /* 0..1 how awake: 1 alert, 0 unresponsive */
     float lapse; /* s left of a drowsy body's brief blackout */
@@ -510,10 +555,10 @@ typedef struct health {
     float rr_noise, spo2_noise; /* wandering state for `base.vary` */
 
     /* Monitor traces, ring buffers written at HEALTH_WAVE_HZ. */
-    float ecg[HEALTH_WAVE_LEN];       /* mV */
-    float art[HEALTH_WAVE_LEN];       /* mmHg */
-    float pleth[HEALTH_WAVE_LEN];     /* 0..1 */
-    float capno[HEALTH_WAVE_LEN];     /* mmHg */
+    float ecg[HEALTH_WAVE_LEN]; /* mV */
+    float art[HEALTH_WAVE_LEN]; /* mmHg */
+    float pleth[HEALTH_WAVE_LEN]; /* 0..1 */
+    float capno[HEALTH_WAVE_LEN]; /* mmHg */
     int wave_pos;
     float wave_acc;
     int64_t wave_n; /* samples written since the body began, so a reader can tell a wrap from a step */
@@ -580,7 +625,7 @@ void health_bench_body(health *h, health_env *e, uint32_t seed);
 
 /* Scales and filters movement input by what the body can do. */
 typedef struct {
-    float move_scale;     /* multiply requested speed */
+    float move_scale; /* multiply requested speed */
     int can_jump, can_sprint, can_act, has_control;
 } health_limits;
 health_limits health_get_limits(const health *h);
@@ -628,6 +673,22 @@ void health_fall(health *h, double dv, double cushion);
 /* Blunt hit on one part (sideways collision, thrown object). dv in m/s of
  * velocity change of that part. */
 void health_blunt(health *h, int part, double dv);
+
+/* A spinal cord injury at a neurological level (SPINE_C1 .. SPINE_S5),
+ * complete or incomplete. It takes the voluntary drive from the muscles
+ * below the level and, at T6 or above, the sympathetic outflow: the
+ * neurogenic shock that follows is set now and eases over the first days
+ * of the survival clock. */
+void health_spinal_injure(health *h, int level, int complete);
+
+/* 0..1 of the voluntary strength the part's muscles still have. It is 1
+ * for parts above the lesion and for a body without a spinal injury;
+ * arms and legs lose it by their myotomes, the trunk by its thoracic
+ * supply. */
+float health_spinal_strength(const health *h, int part);
+
+/* "C5", "T4", ... for a level, or NULL for SPINE_NONE. */
+const char *health_spine_name(int level);
 
 /* Commotio cordis: an object hitting the chest at speed m/s, hardness 0
  * (soft) to 1 (wood, stone), can stop a beating heart in VF if it lands
@@ -772,15 +833,15 @@ const char *health_rhythm_short(int rhythm);
 typedef enum { HDBG_ANY, HDBG_ARM, HDBG_HEAD, HDBG_SYSTEMIC } health_debug_part_kind;
 
 typedef struct {
-    const char *name;                    /* --hurt token, e.g. "bleed" */
-    const char *label;                   /* shown in the debug menu */
+    const char *name; /* --hurt token, e.g. "bleed" */
+    const char *label; /* shown in the debug menu */
     health_debug_part_kind part_kind;
-    uint8_t default_part;                /* body_part_id */
+    uint8_t default_part; /* body_part_id */
     int8_t organ; /* organ_id it is listed under, or -1 */
 } health_debug_kind;
 
 extern const health_debug_kind HEALTH_DEBUG_KINDS[];
-#define HEALTH_DEBUG_COUNT 62
+#define HEALTH_DEBUG_COUNT 65
 
 /* The debug menu's targets: the seven body parts, then the six organs,
  * then the whole body. Each entry is listed under every target it fits:
@@ -989,10 +1050,10 @@ int health_organ_status(const health *h, int organ, char *buf, size_t n);
 
 /* Monitor readouts; spo2 is -1 when the oximeter has no pulse signal. */
 int health_spo2_reading(const health *h);
-float health_hydration(const health *h);  /* 0..1, 1 = fully hydrated */
-float health_hunger(const health *h);     /* 0..1, 1 = starving */
-float health_stamina(const health *h);    /* 0..1 anaerobic reserve */
-float health_hb(const health *h);         /* g/dL */
+float health_hydration(const health *h); /* 0..1, 1 = fully hydrated */
+float health_hunger(const health *h); /* 0..1, 1 = starving */
+float health_stamina(const health *h); /* 0..1 anaerobic reserve */
+float health_hb(const health *h); /* g/dL */
 float health_skin_mean(const health *h); /* degrees C, area-weighted */
 float health_part_area(int part); /* share of the body surface (rule of nines) */
 
