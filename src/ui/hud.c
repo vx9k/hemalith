@@ -1,5 +1,6 @@
 #include "hud.h"
 #include "debug.h"
+#include "heart_view.h"
 #include "palette.h"
 
 #include <math.h>
@@ -136,6 +137,12 @@ static void effects(ui *u, const health *h, const hud_state *s)
         const char *t = "Your heart has stopped";
         ui_text(u, (u->w - ui_text_width(t, 2)) * 0.5f, u->h * 0.3f, 2,
                 ui_rgba(230, 70, 60, (int)(140.0f + 115.0f * alarm)), t);
+        /* Awake, the heart is shown beside the warning: a small live view
+         * of what the alarm is about. */
+        const float hh = fminf(u->h * 0.42f, u->w * 0.32f), hw = hh * 0.82f;
+        heart_view hv;
+        heart_view_read(&hv, h, h->t);
+        heart_view_draw(u, &hv, (u->w - hw) * 0.5f, u->h * 0.42f, hw, hh, h->t, 1);
     }
 }
 
@@ -1398,16 +1405,21 @@ static void death_screen(ui *u, const health *h)
     }
 }
 
-/* Out cold in arrest with the vest or the compressor on: the vest's
- * screen seen through the dark, the trace narrowing as the brain's
- * reserve goes, and the devices' keys drifting further from the hand
- * (health_panel_drift). */
+/* Out cold in arrest with the vest or the compressor on: the live heart
+ * above the vest's screen, the trace through the dark, and the devices'
+ * keys drifting further from the hand (health_panel_drift). */
 static void arrest_view(ui *u, const health *h, const hud_state *s)
 {
     const float drift = health_panel_drift(h), t = s->clock; /* the frame clock: smooth at any rate */
     const float dx = 6.0f * drift * sinf(1.3f * t), dy = 6.0f * drift * cosf(0.9f * t);
     const float a = 1.0f - 0.5f * drift * (0.5f + 0.5f * sinf(7.0f * t));
-    const float w = 300.0f, x = (u->w - w) * 0.5f, y = u->h * 0.35f, rh = 40.0f;
+    const float hh = fminf(u->h * 0.46f, u->w * 0.34f), hw = hh * 0.82f;
+    const float hx = (u->w - hw) * 0.5f + dx, hy = u->h * 0.08f + dy;
+    heart_view hv;
+    heart_view_read(&hv, h, h->t);
+    heart_view_draw(u, &hv, hx, hy, hw, hh, h->t, 1);
+
+    const float w = 300.0f, x = (u->w - w) * 0.5f, y = hy + hh + 6.0f, rh = 40.0f;
     ui_rect(u, x, y, w, rh, ui_rgba(0, 0, 0, 200));
     /* Without the vest's pads there is no trace to see. */
     if (h->vest.worn)
@@ -1434,6 +1446,16 @@ static void arrest_view(ui *u, const health *h, const hud_state *s)
     ui_text(u, (u->w - ui_text_width(k2, 1)) * 0.5f - dx, y + rh + 36 + dy, 1, kc, k2);
 }
 
+/* Out cold with a beating heart (a faint, hypoxia, a head blow): nothing
+ * answers, so only the live heart is there to watch. */
+static void watch_view(ui *u, const health *h)
+{
+    const float hh = fminf(u->h * 0.52f, u->w * 0.38f), hw = hh * 0.82f;
+    heart_view hv;
+    heart_view_read(&hv, h, h->t);
+    heart_view_draw(u, &hv, (u->w - hw) * 0.5f, (u->h - hh) * 0.38f, hw, hh, h->t, 1);
+}
+
 void hud_draw(ui *u, const health *h, hud_state *s)
 {
     s->pick_part = s->pick_treat = -1;
@@ -1442,11 +1464,12 @@ void hud_draw(ui *u, const health *h, hud_state *s)
         return;
     }
     effects(u, h, s);
-    /* Out cold, only what the senses still reach: in arrest, the worn
-     * devices' screen and keys; with a beating heart (watch only) nothing
-     * but the depth word effects() drew. */
+    /* Out cold, only what the senses still reach: in arrest, the heart and
+     * the worn devices' screen and keys; with a beating heart (watch only)
+     * the heart and the depth word effects() drew. */
     if (!health_awake(h)) {
         if (health_can_operate(h)) arrest_view(u, h, s);
+        else watch_view(u, h);
     } else if (s->panel) panel(u, h, s);
     else hud(u, h, s);
 }

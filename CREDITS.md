@@ -446,6 +446,28 @@ Myocardial infarction:
   the first treatment follows the resuscitation guidelines.
   `src/health/health.c`, `tests/test_torsades.c`.
 
+- The heart view's chamber proportions and the left ventricle's wall,
+  about three times the right's, follow Siew Yen Ho, "Anatomy and
+  myoarchitecture of the left ventricular wall in normal and in disease",
+  *European Journal of Echocardiography* 10(8):iii3–iii7, 2009.
+  <https://doi.org/10.1093/ejechocard/jep159>. The view is a diagram, not
+  a measured reconstruction. `src/ui/heart_view.c`.
+- The cutaway's arrangement — the atria above the fibrous atrioventricular
+  plane, the right atrium's border, the pulmonary trunk in front of the
+  ascending aorta, and the apex to the viewer's right — follows the
+  "Internal Anatomy of the Heart" figure in OpenStax, *Anatomy and
+  Physiology 2e* (Rice University, 2022), CC BY 4.0,
+  <https://openstax.org/books/anatomy-and-physiology-2e/pages/19-1-heart-anatomy>,
+  used as an anatomical reference. The drawing itself is this project's.
+  `src/ui/heart_view.c`.
+- The positions of the sinus and AV nodes, the His bundle and the bundle
+  branches that the heart view lights up follow Robert H. Anderson,
+  Joseph Yanni, Mark R. Boyett, Natalie J. Chandler and Halina
+  Dobrzynski, "The anatomy of the cardiac conduction system", *Clinical
+  Anatomy* 22(1):99–113, 2009. <https://doi.org/10.1002/ca.20700>. Their
+  timing is `conduction.c`'s own. `src/ui/heart_view.c`,
+  `tests/test_heart_view.c`.
+
 ### Body: the skeleton
 
 - Paolo de Leva, "Adjustments to Zatsiorsky-Seluyanov's segment inertia

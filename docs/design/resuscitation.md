@@ -81,6 +81,11 @@ These would make it a failure even if it worked:
 - **Brain oxygen:** `brain_o2` lags brain flow with a time constant of
   8 s, and consciousness falls through `cons_low` thresholds (0.7, 0.55,
   0.4). Brain death is decided by the brain (#148).
+- **The heart view** (`heart_view.c`, #189): a frontal cutaway drawn from
+  the circuit's volumes, each valve's flow, the conduction times, VF's
+  coarseness, the compressor's phase and the wall's damage. It shows
+  beside the alarm while awake in arrest and in the arrest and watch
+  views out cold; its labels show until the help level exists.
 - **Multiplayer:** every treatment acts on its sender
   (`MP_OP_TREAT` → `host_treat`), and there is no way to target
   another player.
