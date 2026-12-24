@@ -663,6 +663,15 @@ round away (the body's water has the same trouble with a step's sweat).
   they run down over hours: a liver that fails now bleeds badly later,
   and yellows before it bleeds.
 
+Everything in `chem.c` runs on the **survival clock** (`HEALTH_CLOCK`,
+one in-game day to an hour of play), as hunger, thirst, healing and
+drug clearance do. Creatinine, bilirubin and the clotting factors
+belong to the same hours as the rest of the body, not to the wall
+clock. Measured against it, creatinine at half kidney function reaches
+111 by half a game day, 130 by one and settles near 159 over three or
+four: the real lag that makes a creatinine taken the morning after an
+injury read almost normal.
+
 ### The kidneys
 
 Most of what hurts a kidney was already here: shock, dehydration,
@@ -692,14 +701,33 @@ adds is the rest of the picture.
   amount becomes an overdose, and it is the first place the organs'
   clearance reaches back into something the player did.
 
-Everything in `chem.c` runs on the **survival clock** (`HEALTH_CLOCK`,
-one in-game day to an hour of play), as hunger, thirst, healing and
-drug clearance do. Creatinine, bilirubin and the clotting factors
-belong to the same hours as the rest of the body, not to the wall
-clock. Measured against it, creatinine at half kidney function reaches
-111 by half a game day, 130 by one and settles near 159 over three or
-four: the real lag that makes a creatinine taken the morning after an
-injury read almost normal.
+### The liver
+
+- **Amatoxin**, from the mushrooms that look like the good ones, is not
+  modelled as a dose that does harm at once, because that is not what
+  kills people. It does nothing for the better part of a day, brings
+  violent sickness for a day, then appears to let go — and only after
+  that does the liver fail. The gap is the whole danger: someone feels
+  well again on the second day and believes it is over while the liver
+  is already going. Enough fluid goes in the sickness that a body that
+  cannot drink is in danger from that alone, well before the liver is
+  the problem.
+- **Hepatic encephalopathy.** The gut makes ammonia out of protein and
+  the liver turns it into urea, so a failed liver lets it into the
+  blood and from there into the brain. That is how liver failure
+  actually takes someone: confused, then asleep, then not wakeable,
+  with nothing else obviously wrong. It sits beside the blood sugar as
+  a second thing the liver holds the brain up with.
+- **The clotting factors are the liver's**, and this is now the only
+  notion of clotting in the body: bleeding reads the factors in the
+  blood rather than the liver that made them. They are used up over
+  hours, so a liver that fails now bleeds badly later, and one that is
+  mended still bleeds until it has made more.
+- **Yellow is bilirubin**, likewise: the tint reads the pigment in the
+  blood rather than the organ, so jaundice arrives hours after the
+  injury and stays for days after the liver is better.
+- **A torn liver** bleeds into the abdomen, which the blunt-trauma path
+  already does; `--hurt liver-tear` reaches it directly.
 
 The `--hurt` entries `starve`, `dehydrate`, `low-sugar` and `acidosis`
 each start a process rather than setting its end, so the body walks into

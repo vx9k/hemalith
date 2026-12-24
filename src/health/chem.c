@@ -29,6 +29,7 @@ void chem_init(chem *c)
     c->urine = URINE_NORMAL;
     c->creatinine = CREATININE_NORMAL;
     c->bilirubin = BILIRUBIN_NORMAL;
+    c->ammonia = AMMONIA_NORMAL;
     c->clotting = 1.0f;
     c->due = 0.0f;
 }
@@ -104,6 +105,15 @@ static void step_once(chem *c, const chem_input *in, double dt)
     c->bilirubin += (bili - c->bilirubin * in->liver / 6.0f / 3600.0f) * (float)dt;
     c->bilirubin = clampf(c->bilirubin, 2.0f, 600.0f);
     c->clotting = clampf(lag(c->clotting, in->liver, dt, 6.0 * 3600.0), 0.0f, 1.0f);
+
+    /* Ammonia: the gut makes it out of protein and the liver turns it
+     * into urea, so a failed liver lets it into the blood and from
+     * there into the brain. That is hepatic encephalopathy, and it is
+     * how liver failure actually takes someone: confused, then asleep,
+     * then not wakeable, with nothing else obviously wrong. */
+    const float nh3 = AMMONIA_NORMAL / 2.0f / 3600.0f;
+    c->ammonia += (nh3 - c->ammonia * in->liver / 2.0f / 3600.0f) * (float)dt;
+    c->ammonia = clampf(c->ammonia, 5.0f, 600.0f);
 }
 
 #define CHEM_TICK 1.0f /* s of gathered time per integration */

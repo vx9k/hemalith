@@ -360,7 +360,10 @@ static void alerts_needs(const health *h, alert_list *l)
      * means shock or kidneys long before anything hurts. */
     if (h->serum.urine < 15.0f) add_alert(l, KEY, h->serum.urine < 5.0f ? 2 : 1, "Passing almost no water");
     if (h->serum.creatinine > 200.0f) add_alert(l, KEY, h->serum.creatinine > 400.0f ? 3 : 2, "Kidneys failing");
-    if (h->serum.bilirubin > 40.0f) add_alert(l, KEY, 2, "Jaundiced");
+    if (h->serum.bilirubin > 40.0f) add_alert(l, KEY, h->serum.bilirubin > 150.0f ? 3 : 2, "Jaundiced");
+    /* Encephalopathy looks like confusion with nothing else wrong, so
+     * the line names the cause the player cannot otherwise see. */
+    if (h->serum.ammonia > 90.0f) add_alert(l, KEY, h->serum.ammonia > 150.0f ? 3 : 2, "Liver failing: confused");
     /* Colic comes in waves, so the line says so rather than reporting a
      * number that would be different a minute later. */
     if (h->stone > 0.0f) add_alert(l, KEY, 3, "Waves of pain in the flank, and blood in the water");
