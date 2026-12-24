@@ -368,6 +368,13 @@ static void alerts_needs(const health *h, alert_list *l)
      * number that would be different a minute later. */
     if (h->stone > 0.0f) add_alert(l, KEY, 3, "Waves of pain in the flank, and blood in the water");
     if (h->pyelo > 0.25f) add_alert(l, KEY, h->pyelo > 0.6f ? 3 : 2, "Kidney infection");
+    /* The appendix names where the pain is, because where it is is the
+     * whole of the diagnosis. */
+    if (h->appendix > 0.6f) add_alert(l, KEY, 3, "Sharp pain low on the right");
+    else if (h->appendix > 0.25f) add_alert(l, KEY, 2, "A vague ache around the navel");
+    if (h->peritonitis > 0.2f) add_alert(l, KEY, 3, "Belly rigid and tender: peritonitis");
+    if (h->obstruct > 0.3f) add_alert(l, KEY, h->obstruct > 0.7f ? 3 : 2, "Nothing is passing: bowel blocked");
+    if (h->food_poison > 0.2f && h->food_poison_h >= 6.0f) add_alert(l, KEY, 2, "Food poisoning");
     if (h->serum.clotting < 0.4f) add_alert(l, KEY, 2, "Blood slow to clot");
     /* What the limbs are doing when the brain can no longer tell them
      * (brain.c). It is the one sign of a lesion's level you can see from

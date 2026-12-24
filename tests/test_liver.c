@@ -177,10 +177,10 @@ static void test_liver_tear(void)
 
 void test_liver_all(void)
 {
-    test_amatoxin_course();
-    test_amatoxin_kills();
-    test_encephalopathy();
-    test_coagulopathy_lags();
-    test_jaundice_follows_bilirubin();
-    test_liver_tear();
+    TEST_PART(test_amatoxin_course);
+    TEST_PART(test_amatoxin_kills);
+    TEST_PART(test_encephalopathy);
+    TEST_PART(test_coagulopathy_lags);
+    TEST_PART(test_jaundice_follows_bilirubin);
+    TEST_PART(test_liver_tear);
 }

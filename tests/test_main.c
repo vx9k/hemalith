@@ -2978,9 +2978,10 @@ static const test_suite SUITES[] = {
     SUITE(test_autonomic_all),
     SUITE(test_spinal_all),
     SUITE(test_brain_all),
-    SUITE(test_chem_all),
-    SUITE(test_kidney_all),
-    SUITE(test_liver_all),
+    SPLIT(test_chem_all, 11),
+    SPLIT(test_kidney_all, 6),
+    SPLIT(test_liver_all, 6),
+    SPLIT(test_gut_all, 6),
 };
 
 int main(int argc, char **argv)
