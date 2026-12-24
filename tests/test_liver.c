@@ -17,7 +17,7 @@
  * quarter, but a liver regrows, so left alone it climbs back and the
  * chemistry settles partway: to see what fulminant failure does, hold
  * it where it is while the body runs. */
-static void failed_liver(health *h, health_env *e, double hours)
+static void failed_liver(health *h, const health_env *e, double hours)
 {
     const int steps = (int)(hours / 2.0);
     for (int i = 0; i < steps; i++) {
