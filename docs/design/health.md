@@ -386,7 +386,9 @@ As in #122 §12, one stage at a time:
    screen.
 4. The rhythm engine with every arrhythmia, then the new defibrillator
    (now the vest, and resuscitation: [resuscitation.md](resuscitation.md)).
-5. Kidneys, liver and gut, with glycogen, food and hydration.
+5. Kidneys, liver and gut, with glycogen, food and hydration. The
+   quantities come first and the illnesses push them afterwards, so
+   nothing has to be faked twice: see **Stage 5** below.
 6. Drugs on the new physiology.
 7. Illnesses.
 8. The automatic life-support unit.
@@ -625,6 +627,48 @@ By running the game:
 - screenshots of rest, a sprint and a head rush;
 - `--validate` at the default API and `HM_VK_API=1.2` for the post-pass
   change.
+
+## Stage 5: the chemistry the organs work through
+
+`chem.c` holds the numbers every illness of the kidneys, the liver and
+the gut acts on. Each is a real quantity in its own unit, and none is a
+score. They are integrated a second at a time rather than every frame:
+creatinine moves so slowly that a single 60 Hz step changes it by less
+than the last bit of the float holding it, and the whole change would
+round away (the body's water has the same trouble with a step's sweat).
+
+- **Glucose**, mmol/L. The liver holds it near 5 out of its glycogen,
+  and from fat once that is gone, which leaves a starving body at about
+  3.75: weak, not unconscious. The liver has great reserve, so losing
+  half of one costs nothing and only a liver nearly gone lets the sugar
+  fall. The brain keeps almost no sugar by it, so the blood's glucose is
+  what it has: confused in the threes, out below about 1.5. Work past
+  resting pulls it down, measured against that same body's resting burn
+  so the world's clock speed does not enter into it.
+- **Bicarbonate**, mmol/L, with PaCO2 the other half of the acid–base
+  balance; the pH follows by Henderson–Hasselbalch, 24 against 40 mmHg
+  giving 7.40. Lactate eats the base as it rises and the kidneys take
+  hours to make it back, and kidneys that have failed hold on to the
+  day's own acid as well, which is the other half of a renal acidosis.
+- **Urine**, mL/h. Filtration needs pressure and stops below about
+  50 mmHg, so a body in shock stops passing water long before its
+  kidneys are hurt; a dry body holds on to what it has. It is the
+  earliest thing a player can notice.
+- **Creatinine** and **bilirubin**, cleared in proportion to the organ
+  that clears them, so half a kidney settles at twice the creatinine
+  and no kidney climbs without stopping. It takes days to get there,
+  which is why a creatinine taken the morning after an injury still
+  reads almost normal.
+- **Clotting factors**, which the liver makes rather than clears, so
+  they run down over hours: a liver that fails now bleeds badly later,
+  and yellows before it bleeds.
+
+The `--hurt` entries `starve`, `dehydrate`, `low-sugar` and `acidosis`
+each start a process rather than setting its end, so the body walks into
+the state and can be caught on the way. `low-sugar` is an insulin excess
+that wears off over the hour, which is the one way a body with full
+stores still runs out of sugar, and it is survivable: the liver puts it
+back and the body comes round.
 
 ## Credit
 
