@@ -148,10 +148,15 @@ void auto_step(autonomic *a, const autonomic_input *in, double dt, uint32_t *vrn
     /* Fear's own push is small: the defence reaction's rise of a few tens
      * of mmHg comes mostly from the adrenaline it releases, and a bigger
      * term here outruns the whole baroreflex (300/245 when hunted). */
+    const float neuro = fminf(fmaxf(in->neurogenic, 0.0f), 1.0f);
     float fs = symp_curve(a->f_cs) + cardiopulm(in->p_ra_mean) + 8.0f * in->chemo + 4.0f * in->pain + 1.0f * in->fear +
                10.0f * a->ex_drive + 6.0f * a->metabo + 3.0f * in->diving + a->noise;
     fs *= (1.0f - 0.8f * in->vagal_surge) * (1.0f - a->fail);
-    float fv = vagal_curve(a->f_cs) + 10.0f * in->vagal_surge + 3.0f * in->diving;
+    /* A lesion above T6 cuts the sympathetic preganglionic neurons off
+     * from the brainstem: the reflex cannot call on them, and what tone
+     * the isolated cord keeps is a small fraction of rest. */
+    fs *= 1.0f - 0.65f * neuro;
+    float fv = vagal_curve(a->f_cs) + 10.0f * in->vagal_surge + 3.0f * in->diving + 2.5f * neuro;
     /* Fear's quick pulse is mostly the vagus letting go of the heart:
      * +20-40 bpm with no squeeze on the vessels. */
     fv *= (1.0f - 0.5f * in->fear) * (in->breath_phase < 0.4f ? 0.6f : 1.0f) * (1.0f - a->vagal_off) *
@@ -197,11 +202,12 @@ void auto_step(autonomic *a, const autonomic_input *in, double dt, uint32_t *vrn
     out->sa_rate = rate + (fminf(rate, 40.0f) - rate) * a->fail;
     out->av_delay = auto_av_delay(a);
     out->emax = fmaxf(1.0f + a->eff_emax, 0.3f);
-    out->v0_scale = fminf(fmaxf(1.0f + a->eff_v0, 0.6f), 1.2f) + 0.08f * in->vagal_surge;
+    out->v0_scale = fminf(fmaxf(1.0f + a->eff_v0, 0.6f), 1.2f) + 0.08f * in->vagal_surge + 0.12f * neuro;
+    out->v0_scale = fminf(out->v0_scale, 1.5f);
     /* Silencing the nerves only removes resting tone, about a quarter of
      * the resistance; the gain that tightens the beds after a bleed is far
      * larger than what the reflex can take away. */
-    float r = fmaxf(1.0f + a->eff_r, 0.75f);
+    float r = fmaxf(1.0f + a->eff_r, 0.75f) * (1.0f - 0.18f * neuro);
     /* A vasovagal surge does more than silence the nerves: muscle vessels
      * actively open and the veins slacken, the drop that empties the head. */
     r *= 1.0f - 0.45f * in->vagal_surge;
@@ -213,5 +219,5 @@ void auto_step(autonomic *a, const autonomic_input *in, double dt, uint32_t *vrn
      * close them. */
     float m = fmaxf(a->metab, 0.25f * a->metab_fast + 0.75f * a->metab);
     out->r_bed[CB_LEGS] = (1.0f + a->eff_r * (1.0f - m)) / (1.0f + 20.0f * m);
-    out->symp = fminf(fmaxf((a->f_s - FES_MIN) / 30.0f, 0.0f), 1.0f);
+    out->symp = fminf(fmaxf((a->f_s - FES_MIN) / 30.0f, 0.0f), 1.0f) * (1.0f - 0.8f * neuro);
 }

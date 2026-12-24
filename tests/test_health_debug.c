@@ -138,6 +138,9 @@ static void test_each_kind_persists(void)
         else if (!strcmp(k->name, "trained")) ok = h->fitness > 0.99f;
         else if (!strcmp(k->name, "long-qt")) ok = h->potassium < 3.0f && h->magnesium < 0.5f && h->tdp_due < 0.1f;
         else if (!strcmp(k->name, "dvt")) ok = h->dvt > 0.5f && h->part[h->dvt_leg].pain > 0.5f;
+        else if (!strcmp(k->name, "spine")) ok = h->spine_level == SPINE_C5 && h->spine_complete;
+        else if (!strcmp(k->name, "spine-t")) ok = h->spine_level == SPINE_T4 && h->spine_complete;
+        else if (!strcmp(k->name, "spine-l")) ok = h->spine_level == SPINE_L2 && h->spine_complete;
         else ok = 0; /* an entry was added without teaching this test about it */
         CHECK(ok);
         mem_free(h);
@@ -259,7 +262,7 @@ static void test_targets(void)
         CHECK(name && name[0]);
         int listed = 0;
         for (int i = 0; i < HEALTH_DEBUG_COUNT; i++) listed += health_debug_fits(i, t);
-        CHECK(listed > 0 && listed <= 16); /* no empty page, and the menu fits the longest */
+        CHECK(listed > 0 && listed <= 19); /* no empty page, and the menu fits the longest */
     }
     CHECK(health_debug_target_name(-1)[0] == '\0' && health_debug_target_name(HDBG_TARGET_COUNT)[0] == '\0');
     for (int i = 0; i < HEALTH_DEBUG_COUNT; i++) {

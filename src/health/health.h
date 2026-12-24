@@ -107,6 +107,44 @@ typedef enum { WOUND_CUT, WOUND_OPEN_FRACTURE, WOUND_ABRASION, WOUND_BURN, WOUND
 typedef enum { DISLOC_NONE, DISLOC_SHOULDER, DISLOC_ELBOW } dislocation_kind;
 typedef enum { FROST_NONE, FROST_NIP, FROST_SUPERFICIAL, FROST_DEEP } frostbite_stage;
 typedef enum { BANDAGE_NONE, BANDAGE_STERILE, BANDAGE_IMPROVISED } bandage_kind;
+/* The neurological level of a spinal cord injury (ISNCSCI: C1 to C8,
+ * T1 to T12, L1 to L5, S1 to S5). The cord below a complete lesion
+ * reaches the muscles no more; a lesion at T6 or above also takes the
+ * sympathetic outflow, which is neurogenic shock. */
+typedef enum {
+    SPINE_NONE = 0,
+    SPINE_C1,
+    SPINE_C2,
+    SPINE_C3,
+    SPINE_C4,
+    SPINE_C5,
+    SPINE_C6,
+    SPINE_C7,
+    SPINE_C8,
+    SPINE_T1,
+    SPINE_T2,
+    SPINE_T3,
+    SPINE_T4,
+    SPINE_T5,
+    SPINE_T6,
+    SPINE_T7,
+    SPINE_T8,
+    SPINE_T9,
+    SPINE_T10,
+    SPINE_T11,
+    SPINE_T12,
+    SPINE_L1,
+    SPINE_L2,
+    SPINE_L3,
+    SPINE_L4,
+    SPINE_L5,
+    SPINE_S1,
+    SPINE_S2,
+    SPINE_S3,
+    SPINE_S4,
+    SPINE_S5,
+    SPINE_COUNT
+} spine_level;
 
 typedef enum {
     DEATH_NONE,
@@ -464,6 +502,13 @@ typedef struct health {
     float concussion;                 /* s of unconsciousness left */
     float confusion;                  /* s of confusion left */
     float anoxic; /* 0..1 brain hurt by poor flow: confusion, lapses, slow, weak; heals over days */
+    /* A spinal cord injury: its neurological level, whether the lesion is
+     * complete, and the sympathetic tone it has taken (neurogenic shock,
+     * 0..1). The level is permanent; the shock is the acute phase and
+     * eases over the first days. */
+    int spine_level; /* spine_level */
+    int spine_complete;
+    float spine_shock;
     float pain;                       /* 0..10 perceived */
     float painkiller, antibiotic;     /* game hours of effect left */
     float pk_load; /* painkiller doses (1 g) still in the liver's daily budget */
@@ -629,6 +674,22 @@ void health_fall(health *h, double dv, double cushion);
  * velocity change of that part. */
 void health_blunt(health *h, int part, double dv);
 
+/* A spinal cord injury at a neurological level (SPINE_C1 .. SPINE_S5),
+ * complete or incomplete. It takes the voluntary drive from the muscles
+ * below the level and, at T6 or above, the sympathetic outflow: the
+ * neurogenic shock that follows is set now and eases over the first days
+ * of the survival clock. */
+void health_spinal_injure(health *h, int level, int complete);
+
+/* 0..1 of the voluntary strength the part's muscles still have. It is 1
+ * for parts above the lesion and for a body without a spinal injury;
+ * arms and legs lose it by their myotomes, the trunk by its thoracic
+ * supply. */
+float health_spinal_strength(const health *h, int part);
+
+/* "C5", "T4", ... for a level, or NULL for SPINE_NONE. */
+const char *health_spine_name(int level);
+
 /* Commotio cordis: an object hitting the chest at speed m/s, hardness 0
  * (soft) to 1 (wood, stone), can stop a beating heart in VF if it lands
  * over the heart in the vulnerable moment before the T wave's peak.
@@ -780,7 +841,7 @@ typedef struct {
 } health_debug_kind;
 
 extern const health_debug_kind HEALTH_DEBUG_KINDS[];
-#define HEALTH_DEBUG_COUNT 62
+#define HEALTH_DEBUG_COUNT 65
 
 /* The debug menu's targets: the seven body parts, then the six organs,
  * then the whole body. Each entry is listed under every target it fits:

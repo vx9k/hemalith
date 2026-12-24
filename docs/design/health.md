@@ -164,6 +164,25 @@ Fainting on getting up:
 - **View.** Tunnel vision also follows the brain's oxygen:
   ramp(0.82 − b, 0, 0.2).
 
+Spinal cord injury (`spine_level`, `spine_complete`, `spine_shock`) is a
+neurological level from C1 to S5 and whether the lesion is complete. The
+muscles below it lose their voluntary drive by myotome: a C5 lesion leaves
+the arms at 0.40 and the legs at 0, T4 leaves the arms at 1 and the legs at
+0, and L2 leaves the legs at 0.35. An incomplete lesion keeps 35% of the
+pathways plus 65% of the level's strength. `health_get_limits` scales
+walking by the legs' strength, so a complete thoracic lesion stops it
+outright, and `can_act` needs at least 0.30 in an arm; the ragdoll's
+`muscle_cmd.strength` uses the same numbers when a struck body reacts.
+A complete lesion at T6 or above also cuts the sympathetic outflow:
+`spine_shock` starts at 1 (0.55 incomplete), silences most of `fs` in
+`autonomic.c`, adds vagal tone and venous pooling, and lowers every bed's
+resistance but the brain's. It eases with a six-game-hour time constant to
+a floor of 0.25, the chronic orthostatic intolerance of a high injury.
+The level and completeness are permanent; no treatment restores the cord.
+`--hurt spine` is a complete C5 lesion, `spine-t` T4, `spine-l` L2. A fall
+from about 16 m or a very heavy blow to the head, chest or abdomen causes
+one directly.
+
 Valve disease: `valve[CV_*]`, 0..1, for aortic and mitral stenosis and
 regurgitation. A stenosed valve passes the lesser of its healthy linear
 flow and the Gorlin orifice flow, 44.3 (aortic) or 37.7 (mitral) times
@@ -291,6 +310,7 @@ what takes hours or days in life, so that it happens within a session
 | Bleeding flow and clotting | real | a wound is pressed within seconds |
 | Plasma refill | survival, capped at 0.25 mL/kg/min real | hours in life; the cap keeps the capillaries' real limit so an open artery still empties the body |
 | Fainting, consciousness, the brain's oxygen | real | |
+| Spinal cord injury and neurogenic shock | real for the lesion; neurogenic shock eases on the game clock | |
 | Getting used to the sight of blood | real, 25 s | a reflex of the moment |
 | Fear, adrenaline, pain | real | |
 | Stamina | real | |

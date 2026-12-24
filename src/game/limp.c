@@ -116,6 +116,27 @@ static void posed(const player *p, float rot[SK_BONES][4], float pelvis[3])
     for (int k = 0; k < 3; k++) pelvis[k] = pose.at[SK_PELVIS][k];
 }
 
+/* What each muscle can still be driven to: a spinal cord injury takes the
+ * voluntary drive from the muscles below its level (health.c). A body
+ * without one keeps every muscle at full strength. */
+static void spinal_strength(muscle_cmd *c, const health *h)
+{
+    for (int m = 0; m < MU_COUNT; m++) {
+        float s = 1.0f;
+        switch (MUSCLE_DEFS[m % MU_SIDE].cls) {
+        case MU_SHOULDER:
+        case MU_ELBOW:
+        case MU_HAND: s = health_spinal_strength(h, BP_RARM); break;
+        case MU_KNEE:
+        case MU_ANKLE:
+        case MU_GENERAL: s = health_spinal_strength(h, BP_RLEG); break;
+        case MU_TRUNK: s = health_spinal_strength(h, BP_ABDOMEN); break;
+        default: break;
+        }
+        c->strength[m] = s;
+    }
+}
+
 /* Takes the body as its posture holds it, standing on its lowest point at
  * the feet, moving as the player moves. */
 static void start(limp *l, const player *p, const health *h)
@@ -133,6 +154,7 @@ static void start(limp *l, const player *p, const health *h)
     ragdoll_start(l->rd, root, rot, vel);
     muscle_init(l->mu);
     muscle_cmd_init(l->cmd);
+    spinal_strength(l->cmd, h);
     l->on = 1;
 }
 
