@@ -220,8 +220,8 @@ game-modes series lands rebinding.
   table of 58 boxes (`VISUAL`) rather than the 35 coarse boxes
   `skeleton.c` gives the ragdoll: tapered upper arms and forearms, a
   flat hand, thighs and calves with a belly, a chest plate, brows and
-  ears, and a dyed-linen base layer — a green short-sleeved shirt, blue
-  shorts, a leather belt and dark shoes. Only the ragdoll's boxes
+  ears, and a dyed-linen base layer — a green short-sleeved shirt,
+  blue-grey trousers, a leather belt and dark shoes. Only the ragdoll's boxes
   collide, so the extra detail costs nothing in physics and the two can
   change independently. The figure still stands on its lowest drawn
   point, so a box cannot sink into the ground.

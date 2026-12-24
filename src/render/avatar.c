@@ -17,7 +17,7 @@
 /* The figure's boxes. They are the old flesh boxes with more muscle and
  * bone under the skin: wider upper arms and forearms, a palm that is a
  * hand rather than a stick, thighs and calves with a belly, buttocks under
- * the shorts, and a chest with pectorals. The ragdoll keeps its own
+ * the trousers, and a chest with pectorals. The ragdoll keeps its own
  * coarser boxes (skeleton.c's skel_flesh): these are only what is drawn,
  * so the body can look right without changing what collides. */
 #define HEM 0.12f
@@ -113,7 +113,7 @@ static const uint32_t TEX[AVATAR_BOXES] = {
 };
 #undef ARM_TEX
 #undef LEG_TEX
-/* Dyed linen and leather: the shirt is a muted green, the shorts brown,
+/* Dyed linen and leather: the shirt is a muted green, the trousers blue-grey,
  * the belt darker and the shoes nearly black. The tint multiplies the
  * generated linen, so the weave still shows through. */
 #define SHIRT_RGB 0x6B7D5F
