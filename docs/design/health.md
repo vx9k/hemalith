@@ -692,6 +692,15 @@ adds is the rest of the picture.
   amount becomes an overdose, and it is the first place the organs'
   clearance reaches back into something the player did.
 
+Everything in `chem.c` runs on the **survival clock** (`HEALTH_CLOCK`,
+one in-game day to an hour of play), as hunger, thirst, healing and
+drug clearance do. Creatinine, bilirubin and the clotting factors
+belong to the same hours as the rest of the body, not to the wall
+clock. Measured against it, creatinine at half kidney function reaches
+111 by half a game day, 130 by one and settles near 159 over three or
+four: the real lag that makes a creatinine taken the morning after an
+injury read almost normal.
+
 The `--hurt` entries `starve`, `dehydrate`, `low-sugar` and `acidosis`
 each start a process rather than setting its end, so the body walks into
 the state and can be caught on the way. `low-sugar` is an insulin excess

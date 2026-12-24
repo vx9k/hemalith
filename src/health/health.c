@@ -4327,7 +4327,7 @@ static void organ_recover(health *h, float dehyd, float gh)
  * organ has failed to clear. carb and digest are this step's own
  * carbohydrate burned and energy absorbed, against which basal is what
  * the same step would burn at rest. */
-static void step_chem(health *h, double dt, float fdt, float carb, float digest, float basal, float dehyd)
+static void step_chem(health *h, double dt, float gh, float carb, float digest, float basal, float dehyd)
 {
     const float map = h->dbp + (h->sbp - h->dbp) / 3.0f;
     /* Crushed muscle makes no creatinine, and a small body makes less
@@ -4350,8 +4350,12 @@ static void step_chem(health *h, double dt, float fdt, float carb, float digest,
         .muscle = fclamp(h->base.mass / 75.0f * (1.0f - lost / (float)BP_COUNT), 0.1f, 2.0f),
         .insulin = h->insulin,
     };
-    chem_step(&h->serum, &ci, dt);
-    h->insulin = maxf(0.0f, h->insulin - fdt / 3600.0f);
+    /* On the survival clock, as every other quantity that moves over
+     * hours or days is: creatinine, bilirubin and the clotting factors
+     * belong to the same hours as hunger, thirst, healing and the
+     * clearance of a drug, not to the wall clock. */
+    chem_step(&h->serum, &ci, dt * HEALTH_CLOCK);
+    h->insulin = maxf(0.0f, h->insulin - gh / 6.0f); /* a long-acting dose: most of a day */
 }
 
 void health_step(health *h, const health_env *e, double dt)
@@ -4479,7 +4483,7 @@ void health_step(health *h, const health_env *e, double dt)
 
     /* ---- sugar, acid and what the kidneys and liver clear (chem.c).
      * It runs after the energy, so it sees this step's own burning. */
-    step_chem(h, dt, fdt, carb, digest, kcal_basal, dehyd);
+    step_chem(h, dt, gh, carb, digest, kcal_basal, dehyd);
 
     step_drugs(h, fdt, gh, awake, e->posture.given ? e->posture.lying : HEALTH_UPRIGHT);
     step_burns(h, gh);
