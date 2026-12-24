@@ -394,6 +394,7 @@ void health_init(health *h, uint32_t seed)
     h->magnesium = MG_NORMAL;
 
     h->brain_o2 = 1.0f;
+    chem_init(&h->serum);
     h->brain_ref = 1.0f;
     h->woke_s = DOWN_S;
     brain_init(&h->mind);
@@ -811,6 +812,8 @@ const char *health_spine_name(int level)
 }
 
 const brain *health_brain(const health *h) { return &h->mind; }
+
+float health_ph(const health *h) { return chem_ph(&h->serum, h->paco2); }
 
 void health_tracts(const health *h, brain_tracts *t)
 {
@@ -4086,6 +4089,11 @@ static void step_brain(health *h, float cao2_rel, float dehyd, double dt)
     want = minf(want, minf(cons_low(-h->sepsis, -0.5f, -0.7f, -0.92f), cons_low(-sed, -0.3f, -0.45f, -0.85f)));
     want = minf(want, minf(cons_low(h->organ[ORG_BRAIN], 1.0f, 0.6f, 0.3f), cons_low(-h->icp, -20.0f, -28.0f, -35.0f)));
     want = minf(want, minf(cons_low(-dehyd, -0.05f, -0.1f, -0.25f), cons_low(h->fat, 3000.0f, 2000.0f, 500.0f)));
+    /* The brain burns sugar and keeps almost none by it, so the blood's
+     * glucose is what it has: confused in the threes, out below about
+     * 1.5 mmol/L, whatever the body's stores hold (chem.c). That is why
+     * too much insulin puts a well-fed body on the floor. */
+    want = minf(want, cons_low(h->serum.glucose, GLUCOSE_LOW, 2.6f, GLUCOSE_OUT));
     if (h->confusion > 0.0f) want = minf(want, 0.75f);
     /* Out in a faint, the reflex's vagal tone outlasts the fall: the
      * slow heart and slack vessels keep the brain short until it fades,
@@ -4246,6 +4254,38 @@ static void organ_recover(health *h, float dehyd, float gh)
     h->ich = maxf(0.0f, h->ich - 0.2f * gh);
 }
 
+/* The blood's chemistry for this step (chem.c): the sugar the liver
+ * holds up, the acid the kidneys and lungs balance, and what either
+ * organ has failed to clear. carb and digest are this step's own
+ * carbohydrate burned and energy absorbed, against which basal is what
+ * the same step would burn at rest. */
+static void step_chem(health *h, double dt, float fdt, float carb, float digest, float basal, float dehyd)
+{
+    const float map = h->dbp + (h->sbp - h->dbp) / 3.0f;
+    /* Crushed muscle makes no creatinine, and a small body makes less
+     * than a large one. */
+    float lost = 0.0f;
+    for (int i = 0; i < BP_COUNT; i++) lost += h->part[i].crush;
+    const float rest = maxf(0.4f * basal, 1e-6f);
+    const chem_input ci = {
+        .glycogen = h->glycogen,
+        .fat = h->fat,
+        /* Against what this same step's resting burn would be, so the
+         * world's clock speed falls out of it. */
+        .exertion = carb / rest,
+        .fed = digest / rest,
+        .lactate = h->lactate,
+        .liver = h->organ[ORG_LIVER],
+        .kidneys = h->organ[ORG_KIDNEYS],
+        .map = map,
+        .dehydration = dehyd,
+        .muscle = fclamp(h->base.mass / 75.0f * (1.0f - lost / (float)BP_COUNT), 0.1f, 2.0f),
+        .insulin = h->insulin,
+    };
+    chem_step(&h->serum, &ci, dt);
+    h->insulin = maxf(0.0f, h->insulin - fdt / 3600.0f);
+}
+
 void health_step(health *h, const health_env *e, double dt)
 {
     /* No time, or none that is a number, moves nothing: a step backwards
@@ -4368,6 +4408,10 @@ void health_step(health *h, const health_env *e, double dt)
         h->organ[ORG_BRAIN] = maxf(0.0f, h->organ[ORG_BRAIN] - 0.04f * gh);
         h->fat = 0.0f;
     }
+
+    /* ---- sugar, acid and what the kidneys and liver clear (chem.c).
+     * It runs after the energy, so it sees this step's own burning. */
+    step_chem(h, dt, fdt, carb, digest, kcal_basal, dehyd);
 
     step_drugs(h, fdt, gh, awake, e->posture.given ? e->posture.lying : HEALTH_UPRIGHT);
     step_burns(h, gh);
@@ -4983,6 +5027,10 @@ const health_debug_kind HEALTH_DEBUG_KINDS[HEALTH_DEBUG_COUNT] = {
     {"midbrain", "Brain: lesion below the midbrain", HDBG_SYSTEMIC, BP_HEAD, ORG_BRAIN},
     {"pons", "Brain: lesion below the pons", HDBG_SYSTEMIC, BP_HEAD, ORG_BRAIN},
     {"medulla", "Brain: the brainstem destroyed", HDBG_SYSTEMIC, BP_HEAD, ORG_BRAIN},
+    {"starve", "Nothing left to burn", HDBG_SYSTEMIC, BP_ABDOMEN, ORG_GUT},
+    {"dehydrate", "Badly short of water", HDBG_SYSTEMIC, BP_ABDOMEN, ORG_KIDNEYS},
+    {"low-sugar", "Too much insulin", HDBG_SYSTEMIC, BP_ABDOMEN, ORG_LIVER},
+    {"acidosis", "Lactic acidosis", HDBG_SYSTEMIC, BP_CHEST, ORG_KIDNEYS},
 };
 
 int health_debug_find(const char *name)
@@ -5156,7 +5204,9 @@ void health_injure(health *h, int kind, int part)
         break;
     case 62: health_spinal_injure(h, SPINE_C5, 1); break; /* spine */
     case 63: health_spinal_injure(h, SPINE_T4, 1); break; /* spine-t */
-    case 64: health_spinal_injure(h, SPINE_L2, 1); break; /* spine-l */
+    case 64:
+        health_spinal_injure(h, SPINE_L2, 1);
+        break; /* spine-l */
     /* A lesion takes everything above it with it, and leaves the centres
      * below intact and driving: that is the whole point of the level.
      * Nothing here says what the limbs then do. */
@@ -5171,6 +5221,28 @@ void health_injure(health *h, int kind, int part)
         health_log(h, "Debug: brain lesion");
         break;
     }
+    /* These four start a process rather than setting its end: the body
+     * walks into the state over minutes or hours from here, and can be
+     * caught on the way. */
+    case 69: /* starve: the stores all but gone, so it burns protein next */
+        h->glycogen = 0.0f;
+        h->fat = 300.0f;
+        h->stomach_kcal = 0.0f;
+        health_log(h, "Debug: nothing left to burn");
+        break;
+    case 70: /* dehydrate: a tenth of the body's water gone, and still losing */
+        h->water = WATER_NORMAL * 0.9f;
+        h->stomach_water = 0.0f;
+        health_log(h, "Debug: badly short of water");
+        break;
+    case 71: /* low-sugar: insulin takes it away though the stores are full */
+        h->insulin = 1.0f;
+        health_log(h, "Debug: too much insulin");
+        break;
+    case 72: /* acidosis: acid faster than the liver and kidneys clear it */
+        h->lactate = maxf(h->lactate, 12.0f);
+        health_log(h, "Debug: lactic acidosis");
+        break;
     default: break;
     }
 }
@@ -5768,8 +5840,15 @@ static const wire_field HEALTH_FIELDS[] = {
     H(log_age[2]),
     H(log_age[3]),
     H(log_age[4]),
-    /* The motor centres, last so the fields before them keep their
-     * places in the message. */
+    /* The chemistry and the motor centres, last so the fields before
+     * them keep their places in the message. */
+    H(serum.glucose),
+    H(serum.bicarb),
+    H(serum.urine),
+    H(serum.creatinine),
+    H(serum.bilirubin),
+    H(serum.clotting),
+    H(insulin),
     H(mind.ok[0][0]),
     H(mind.ok[0][1]),
     H(mind.ok[1][0]),

@@ -50,6 +50,7 @@
 #include "aorta.h"
 #include "autonomic.h"
 #include "brain.h"
+#include "chem.h"
 #include "circulation.h"
 #include "conduction.h"
 #include "ecg12.h"
@@ -465,6 +466,7 @@ typedef struct health {
     float vo2;                        /* L/min */
     float wbal;                       /* J of anaerobic reserve */
     float lactate;                    /* mmol/L */
+    float insulin; /* 0..1 insulin above what the body asked for; wears off over the hour */
     float shock_debt;                 /* minutes of starved tissue: past ~3, shock turns irreversible */
     float temp;                       /* core, degrees C */
     float vaso; /* 0 vasoconstricted .. 1 dilated skin */
@@ -581,6 +583,9 @@ typedef struct health {
      * What survives in here decides what the muscles are held at when the
      * body is past deciding anything itself. */
     brain mind;
+    /* Sugar, acid-base, and what the kidneys and liver have failed to
+     * clear (chem.c). Every illness of those organs works through it. */
+    chem serum;
     double atria_prev; /* s, the atria's activation before cond.t_atria */
 } health;
 
@@ -696,6 +701,9 @@ float health_spinal_strength(const health *h, int part);
 
 /* "C5", "T4", ... for a level, or NULL for SPINE_NONE. */
 const char *health_spine_name(int level);
+
+/* The blood's pH, from the kidneys' bicarbonate and the lungs' PaCO2. */
+float health_ph(const health *h);
 
 /* The motor centres, to work out what reaches the muscles (motor.h) and
  * for the debug readout. */
@@ -857,7 +865,7 @@ typedef struct {
 } health_debug_kind;
 
 extern const health_debug_kind HEALTH_DEBUG_KINDS[];
-#define HEALTH_DEBUG_COUNT 69
+#define HEALTH_DEBUG_COUNT 73
 
 /* The debug menu's targets: the seven body parts, then the six organs,
  * then the whole body. Each entry is listed under every target it fits:

@@ -348,6 +348,20 @@ static void alerts_needs(const health *h, alert_list *l)
     if (h->bac >= 0.5f)
         add_alert(l, KEY, h->bac > 2.5f ? 3 : (h->bac > 1.2f ? 2 : 1), "Drunk %.1f g/L", (double)h->bac);
     if (health_impaired(h)) add_alert(l, KEY, 2, "Confused");
+    /* The chemistry a body can tell you about (chem.c): low sugar first,
+     * since it is the one that puts someone on the floor within minutes
+     * and the one a bystander can put right. */
+    if (h->serum.glucose < GLUCOSE_LOW)
+        add_alert(l, KEY, h->serum.glucose < 2.5f ? 3 : 2, "Low blood sugar %.1f mmol/L", (double)h->serum.glucose);
+    const float ph = health_ph(h);
+    if (ph < 7.25f) add_alert(l, KEY, ph < 7.1f ? 3 : 2, "Acidotic pH %.2f", (double)ph);
+    else if (ph > 7.55f) add_alert(l, KEY, 2, "Alkalotic pH %.2f", (double)ph);
+    /* Passing almost nothing is the earliest thing to notice, and it
+     * means shock or kidneys long before anything hurts. */
+    if (h->serum.urine < 15.0f) add_alert(l, KEY, h->serum.urine < 5.0f ? 2 : 1, "Passing almost no water");
+    if (h->serum.creatinine > 200.0f) add_alert(l, KEY, h->serum.creatinine > 400.0f ? 3 : 2, "Kidneys failing");
+    if (h->serum.bilirubin > 40.0f) add_alert(l, KEY, 2, "Jaundiced");
+    if (h->serum.clotting < 0.4f) add_alert(l, KEY, 2, "Blood slow to clot");
     /* What the limbs are doing when the brain can no longer tell them
      * (brain.c). It is the one sign of a lesion's level you can see from
      * outside, so it is worth a line of its own. */
