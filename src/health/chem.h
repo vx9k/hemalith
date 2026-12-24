@@ -37,7 +37,8 @@
 #define BICARB_NORMAL 24.0f    /* mmol/L */
 #define URINE_NORMAL 60.0f     /* mL/h */
 #define CREATININE_NORMAL 80.0f /* umol/L */
-#define BILIRUBIN_NORMAL 10.0f  /* umol/L */
+#define BILIRUBIN_NORMAL 10.0f
+#define AMMONIA_NORMAL 30.0f    /* umol/L: the gut makes it, the liver clears it */
 
 /* Below this the brain is in trouble, and below the second it stops
  * (health.c acts on them; they are here because they are this unit). */
@@ -51,6 +52,7 @@ typedef struct {
     float creatinine; /* umol/L the kidneys have not cleared */
     float bilirubin;  /* umol/L the liver has not cleared */
     float clotting;   /* 0..1 of the clotting factors the liver makes */
+    float ammonia;    /* umol/L the liver has not turned into urea */
     /* Seconds waiting to be taken. These quantities move over hours, so a
      * single 60 Hz step changes creatinine by less than half the last bit
      * of a float holding it, and the whole change rounds away: the body's

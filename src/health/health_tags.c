@@ -9,7 +9,7 @@
 #include "health.h"
 #include "tagged.h"
 
-_Static_assert(sizeof(health) == 31096, "a field changed in health: update HEALTH_F (health_tags.c)");
+_Static_assert(sizeof(health) == 31104, "a field changed in health: update HEALTH_F (health_tags.c)");
 _Static_assert(sizeof(body_part) == 80, "a field changed in body_part: update PART_F");
 _Static_assert(sizeof(wound) == 40, "a field changed in wound: update WOUND_F");
 _Static_assert(sizeof(defib_state) == 48, "a field changed in defib_state: update DEFIB_F");
@@ -21,7 +21,7 @@ _Static_assert(sizeof(circ) == 1992, "a field changed in circ (circulation.h): u
 _Static_assert(sizeof(conduction) == 176, "a field changed in conduction (conduction.h): update COND_F");
 _Static_assert(sizeof(autonomic) == 2976, "a field changed in autonomic (autonomic.h): update ANS_F");
 _Static_assert(sizeof(brain) == 40, "a field changed in brain (brain.h): update BRAIN_F");
-_Static_assert(sizeof(chem) == 28, "a field changed in chem (chem.h): update CHEM_F");
+_Static_assert(sizeof(chem) == 32, "a field changed in chem (chem.h): update CHEM_F");
 
 static const tag_field PART_F[] = {
     TAG_F32(body_part, integrity),
@@ -245,10 +245,9 @@ static const tag_field BRAIN_F[] = {
 static const tag_table BRAIN = TAG_TABLE(BRAIN_F);
 
 static const tag_field CHEM_F[] = {
-    TAG_F32R(chem, glucose, 0.0, 30.0),    TAG_F32R(chem, bicarb, 1.0, 45.0),
-    TAG_F32R(chem, urine, 0.0, 400.0),     TAG_F32R(chem, creatinine, 10.0, 3000.0),
-    TAG_F32R(chem, bilirubin, 2.0, 600.0), TAG_F32R(chem, clotting, 0.0, 1.0),
-    TAG_F32R(chem, due, 0.0, 2.0),
+    TAG_F32R(chem, glucose, 0.0, 30.0),       TAG_F32R(chem, bicarb, 1.0, 45.0),     TAG_F32R(chem, urine, 0.0, 400.0),
+    TAG_F32R(chem, creatinine, 10.0, 3000.0), TAG_F32R(chem, bilirubin, 2.0, 600.0), TAG_F32R(chem, clotting, 0.0, 1.0),
+    TAG_F32R(chem, ammonia, 5.0, 600.0),      TAG_F32R(chem, due, 0.0, 2.0),
 };
 static const tag_table CHEM = TAG_TABLE(CHEM_F);
 
@@ -350,6 +349,8 @@ static const tag_field HEALTH_F[] = {
     TAG_F32R(health, stone, 0.0, 1.0),
     TAG_F32R(health, stone_wave, 0.0, 200.0),
     TAG_F32R(health, pyelo, 0.0, 1.0),
+    TAG_F32R(health, amatox, 0.0, 1.0),
+    TAG_F32R(health, amatox_h, 0.0, 200.0),
     TAG_F32(health, shock_debt),
     TAG_F32(health, temp),
     TAG_F32(health, vaso),

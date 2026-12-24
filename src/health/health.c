@@ -2152,7 +2152,11 @@ static float bed_ref(int bed) { return 93.0f + (bed == CB_LEGS ? 47.0f : bed == 
 static void step_bleeding(health *h, const health_env *e, double dt, float gh, circ_input *in)
 {
     const float fdt = (float)dt;
-    float coag = sqrtf(h->organ[ORG_LIVER]) *
+    /* The factors themselves (chem.c), not the liver that makes them:
+     * they are used up over hours, so a liver that fails now bleeds
+     * badly later, and one that is mended still bleeds until it has
+     * made more. */
+    float coag = sqrtf(h->serum.clotting) *
                  (h->temp < 35.0f ? fclamp(1.0f - (35.0f - h->temp) * 0.15f, 0.3f, 1.0f) : 1.0f) *
                  fclamp(hct(h) / 0.3f, 0.3f, 1.0f) * (1.0f - 0.5f * h->sepsis) * h->base.clot_gain;
     float ext = 0.0f;
@@ -2638,6 +2642,39 @@ static void step_kidney(health *h, float gh, float fdt, float dehyd)
     }
 }
 
+/* Amatoxin: the poison of the mushrooms that look like the good ones.
+ *
+ * It is not modelled as a dose that does harm at once, because that is
+ * not what kills people. It does nothing at all for the better part of
+ * a day, then brings violent sickness for a day, then appears to let
+ * go, and only after that does the liver fail. The gap is the whole
+ * danger: someone who ate it feels well again on the second day and
+ * believes it is over, while the liver is already going. */
+static void step_amatoxin(health *h, float gh)
+{
+    if (h->amatox <= 0.0f) return;
+    const float was = h->amatox_h;
+    h->amatox_h += gh;
+    const float t = h->amatox_h;
+    if (was < 10.0f && t >= 10.0f) health_log(h, "Suddenly, violent stomach cramps");
+    if (t >= 10.0f && t < 24.0f) {
+        /* The sickness: enough fluid goes that this alone can kill. */
+        h->gut_upset = maxf(h->gut_upset, 2.0f);
+        /* Enough fluid goes that someone who cannot drink is in danger
+         * from the sickness alone, well before the liver is the
+         * problem; someone who can drink gets through this part. */
+        h->water -= 0.1f * h->amatox * gh;
+    }
+    if (was < 24.0f && t >= 24.0f) health_log(h, "The sickness passes. You feel much better");
+    /* The liver was being destroyed from the first hour; it only starts
+     * to show now. */
+    if (t >= 24.0f) {
+        h->organ[ORG_LIVER] = maxf(0.0f, h->organ[ORG_LIVER] - 0.02f * h->amatox * gh);
+        if (was < 48.0f && t >= 48.0f && h->organ[ORG_LIVER] < 0.6f) health_log(h, "Yellow in the whites of your eyes");
+    }
+    if (t > 168.0f) h->amatox = 0.0f; /* whatever is left of the liver is what there is */
+}
+
 static void step_crush(health *h, float gh, float dehyd)
 {
     for (int i = 0; i < BP_COUNT; i++) {
@@ -2724,7 +2761,9 @@ static void step_parts(health *h, const health_env *e, double dt, float gh, int 
         if (bp->crush_load > 0.0f) pn += 3.0f + 4.0f * bp->crush;
         else pn += 5.0f * bp->crush;
         /* The flank: a stone on its way down, and an infected kidney. */
-        if (i == BP_ABDOMEN) pn += 9.0f * colic(h) + 4.0f * h->pyelo;
+        if (i == BP_ABDOMEN)
+            pn += 9.0f * colic(h) + 4.0f * h->pyelo +
+                  (h->amatox > 0.0f && h->amatox_h >= 10.0f && h->amatox_h < 24.0f ? 6.0f * h->amatox : 0.0f);
         bp->pain_spike = maxf(0.0f, bp->pain_spike * (float)exp(-dt / 20.0));
         bp->pain = pn + bp->pain_spike;
     }
@@ -4159,6 +4198,10 @@ static void step_brain(health *h, float cao2_rel, float dehyd, double dt)
      * 1.5 mmol/L, whatever the body's stores hold (chem.c). That is why
      * too much insulin puts a well-fed body on the floor. */
     want = minf(want, cons_low(h->serum.glucose, GLUCOSE_LOW, 2.6f, GLUCOSE_OUT));
+    /* Hepatic encephalopathy: the ammonia a failed liver lets through
+     * reaches the brain. Negated, since here it is the high number that
+     * is the dangerous one. */
+    want = minf(want, cons_low(-h->serum.ammonia, -90.0f, -150.0f, -300.0f));
     if (h->confusion > 0.0f) want = minf(want, 0.75f);
     /* Out in a faint, the reflex's vagal tone outlasts the fall: the
      * slow heart and slack vessels keep the brain short until it fades,
@@ -4489,6 +4532,7 @@ void health_step(health *h, const health_env *e, double dt)
     step_burns(h, gh);
     step_crush(h, gh, dehyd);
     step_kidney(h, gh, fdt, dehyd);
+    step_amatoxin(h, gh);
     step_spine(h, gh);
 
     /* ---- circulation: the nerves, then the heart's timing, then the blood
@@ -4904,7 +4948,9 @@ health_senses health_get_senses(const health *h)
     v.tunnel = maxf(maxf(ramp(beta, 0.6f, 0.95f), ramp(h->vagal, 0.3f, 0.8f)), /* greying out */
                     ramp(0.82f - h->brain_o2, 0.0f, 0.2f));
     v.sway = minf(1.0f, v.sway + 0.4f * h->vagal);
-    v.jaundice = fclamp((0.6f - h->organ[ORG_LIVER]) / 0.4f, 0.0f, 1.0f);
+    /* Yellow comes from the bilirubin in the blood, so it arrives hours
+     * after the liver is hurt and stays for days after it is better. */
+    v.jaundice = fclamp((h->serum.bilirubin - 40.0f) / 120.0f, 0.0f, 1.0f);
     /* Post-concussion vision clears over the last two minutes of the
      * confusion; the eyes stop tracking together (double vision) only in
      * its first minutes, or once the blood alcohol passes about 2 per mille. */
@@ -5106,6 +5152,8 @@ const health_debug_kind HEALTH_DEBUG_KINDS[HEALTH_DEBUG_COUNT] = {
     {"acidosis", "Lactic acidosis", HDBG_SYSTEMIC, BP_CHEST, ORG_KIDNEYS},
     {"stone", "Kidney stone (renal colic)", HDBG_SYSTEMIC, BP_ABDOMEN, ORG_KIDNEYS},
     {"kidney-infection", "Infection risen into a kidney", HDBG_SYSTEMIC, BP_ABDOMEN, ORG_KIDNEYS},
+    {"mushroom", "Amatoxin (death cap)", HDBG_SYSTEMIC, BP_ABDOMEN, ORG_LIVER},
+    {"liver-tear", "Torn liver", HDBG_SYSTEMIC, BP_ABDOMEN, ORG_LIVER},
 };
 
 int health_debug_find(const char *name)
@@ -5326,6 +5374,16 @@ void health_injure(health *h, int kind, int part)
     case 74: /* kidney-infection: enough to take hold */
         h->pyelo = maxf(h->pyelo, 0.3f);
         health_log(h, "Debug: infection in a kidney");
+        break;
+    case 75: /* mushroom: a full meal of them, and the clock starts */
+        h->amatox = 1.0f;
+        h->amatox_h = 0.0f;
+        health_log(h, "Debug: a meal of death caps");
+        break;
+    case 76: /* liver-tear: blunt trauma to the right upper abdomen */
+        h->organ[ORG_LIVER] = minf(h->organ[ORG_LIVER], 0.55f);
+        h->part[BP_ABDOMEN].internal = maxf(h->part[BP_ABDOMEN].internal, 22.0f);
+        health_log(h, "Debug: a torn liver");
         break;
     default: break;
     }
@@ -5936,6 +5994,8 @@ static const wire_field HEALTH_FIELDS[] = {
     H(stone),
     H(stone_wave),
     H(pyelo),
+    H(amatox),
+    H(amatox_h),
     H(mind.ok[0][0]),
     H(mind.ok[0][1]),
     H(mind.ok[1][0]),

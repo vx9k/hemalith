@@ -473,6 +473,12 @@ typedef struct health {
     float stone;
     float stone_wave; /* s into the current wave of colic */
     float pyelo; /* 0..1 infection that has risen into a kidney */
+    /* Amatoxin, from the mushrooms that look like the good ones: the
+     * dose eaten, and the game hours since. What it does depends almost
+     * entirely on how long it has been, which is what makes it so
+     * dangerous. */
+    float amatox;
+    float amatox_h;
     float shock_debt; /* minutes of starved tissue: past ~3, shock turns irreversible */
     float temp; /* core, degrees C */
     float vaso; /* 0 vasoconstricted .. 1 dilated skin */
@@ -871,7 +877,7 @@ typedef struct {
 } health_debug_kind;
 
 extern const health_debug_kind HEALTH_DEBUG_KINDS[];
-#define HEALTH_DEBUG_COUNT 75
+#define HEALTH_DEBUG_COUNT 77
 
 /* The debug menu's targets: the seven body parts, then the six organs,
  * then the whole body. Each entry is listed under every target it fits:

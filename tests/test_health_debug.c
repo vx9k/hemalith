@@ -151,6 +151,9 @@ static void test_each_kind_persists(void)
         else if (!strcmp(k->name, "acidosis")) ok = h->lactate > 10.0f; /* the liver is already clearing it */
         else if (!strcmp(k->name, "stone")) ok = h->stone > 0.9f && h->part[BP_ABDOMEN].pain > 2.0f;
         else if (!strcmp(k->name, "kidney-infection")) ok = h->pyelo > 0.25f;
+        else if (!strcmp(k->name, "mushroom")) ok = h->amatox > 0.9f && h->organ[ORG_LIVER] > 0.9f; /* not yet */
+        else if (!strcmp(k->name, "liver-tear"))
+            ok = h->organ[ORG_LIVER] < 0.6f && h->part[BP_ABDOMEN].internal > 10.0f;
         else ok = 0; /* an entry was added without teaching this test about it */
         CHECK(ok);
         mem_free(h);
