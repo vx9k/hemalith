@@ -25,9 +25,9 @@
 /* Rest pose: the pivot (the back end of the forearm, a stand-in for the
  * shoulder pulled forward so the arm is on screen) and the arm's aim,
  * turned in toward the crosshair and raised a little. */
-static const float PIVOT[3] = {0.46f, -0.38f, -0.28f};
+static const float PIVOT[3] = {0.46f, -0.33f, -0.28f};
 #define REST_YAW 0.21f          /* rad, inward (toward -x) */
-#define REST_PITCH 0.14f        /* rad, up */
+#define REST_PITCH 0.19f        /* rad, up */
 
 /* Parts along the arm's own axes (-z runs from the shoulder to the hand). */
 /* The arm is bare (the base layer is a singlet) and shaped like the
@@ -37,7 +37,7 @@ static const float PIVOT[3] = {0.46f, -0.38f, -0.28f};
  * drawn half a metre long so it reaches into view, and at the real
  * thickness it looked spindly next to that, so every part across and the
  * whole hand are drawn ARM_SCALE times life size. */
-#define ARM_SCALE 1.3f
+#define ARM_SCALE 1.15f
 #define FOREARM_W (0.085f * ARM_SCALE)
 #define FOREARM_H (0.075f * ARM_SCALE)
 #define WRIST_W (0.064f * ARM_SCALE)
@@ -47,7 +47,7 @@ static const float PIVOT[3] = {0.46f, -0.38f, -0.28f};
 #define PALM_H (0.034f * ARM_SCALE)
 #define PALM_LEN (0.1f * ARM_SCALE)
 #define PALM_BACK (0.05f * ARM_SCALE) /* the heel of the hand, behind the palm's centre */
-#define HAND_Z (-0.555f) /* the palm's centre */
+#define HAND_Z (-0.50f) /* the palm's centre */
 #define BLOCK_SIZE 0.18f
 #define PALM_SIZE 0.14f /* m: what an item in the palm is scaled to, within limits */
 #define TOOL_HELD 0.5f  /* a tool's model in the hand, of its real size */
