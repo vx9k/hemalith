@@ -175,5 +175,6 @@ void test_shiver_all(void);
 void test_spinal_all(void);
 void test_brain_all(void);
 void test_chem_all(void);
+void test_kidney_all(void);
 
 #endif
