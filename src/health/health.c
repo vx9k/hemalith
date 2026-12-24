@@ -2298,7 +2298,9 @@ static void step_wounds(health *h, const health_env *e, float gh, float dehyd)
     }
     /* A kidney full of infection seeds the blood as readily as a wound
      * does, and more quietly: there is nothing to look at. */
-    float sepsis_t = fclamp(maxf((max_inf - 0.45f) / 0.4f, (h->pyelo - 0.4f) / 0.4f), 0.0f, 1.0f);
+    float sepsis_t = fclamp(maxf(maxf((max_inf - 0.45f) / 0.4f, (h->pyelo - 0.4f) / 0.4f),
+                                 (h->peritonitis - 0.3f) / 0.4f),
+                            0.0f, 1.0f);
     h->sepsis = fclamp(h->sepsis + (sepsis_t - h->sepsis) * minf(1.0f, 0.1f * gh), 0.0f, 1.0f);
 }
 
@@ -2675,6 +2677,80 @@ static void step_amatoxin(health *h, float gh)
     if (t > 168.0f) h->amatox = 0.0f; /* whatever is left of the liver is what there is */
 }
 
+/* The gut.
+ *
+ * Appendicitis, an obstruction, dead bowel and food poisoning are four
+ * different illnesses with two shared endings: peritonitis, from
+ * anything that bursts or any length of bowel that dies, and the water
+ * a sick gut loses. Peritonitis is what actually kills, by seeding the
+ * blood the way an infected kidney does.
+ *
+ * The appendix is the clearest of them because it is a clock: it swells
+ * whatever anyone does, and either it comes out or it bursts. The pain
+ * moves while it swells, vague around the navel at first and sharp and
+ * low on the right by the end, which is the sign that tells it from
+ * everything else in an abdomen. */
+static void step_gut(health *h, float gh, float dehyd)
+{
+    if (h->appendix > 0.0f) {
+        const float was = h->appendix;
+        h->appendix += 0.05f * gh;
+        if (was < 0.35f && h->appendix >= 0.35f) health_log(h, "A vague ache around your navel");
+        if (was < 0.7f && h->appendix >= 0.7f) health_log(h, "The ache has moved: sharp and low on the right");
+        if (h->appendix >= 1.0f) {
+            /* It bursts, the pain eases for an hour, and then the
+             * peritonitis starts: the ease is the trap. */
+            h->peritonitis = maxf(h->peritonitis, 0.35f);
+            h->appendix = 0.0f;
+            health_log(h, "Something gives inside, and the pain eases");
+        }
+    }
+    if (h->obstruct > 0.0f) {
+        /* Nothing passes, so nothing is absorbed, and the body's own
+         * water pours into the bowel above the blockage and is lost to
+         * it: an obstruction dries a body out while it drinks. */
+        /* Enough to dry a body out over a day or two, which is what an
+         * obstruction does; it is the water that kills first. */
+        h->water -= 0.1f * h->obstruct * gh;
+        /* And the bowel above it keeps filling, so it tightens. */
+        h->obstruct = minf(1.0f, h->obstruct + 0.01f * gh);
+        if (h->stomach_kcal > 10.0f || h->stomach_water > 0.05f) {
+            h->stomach_kcal *= maxf(0.0f, 1.0f - 0.6f * gh);
+            h->stomach_water *= maxf(0.0f, 1.0f - 0.6f * gh);
+        }
+        /* Bowel stretched tight long enough loses its blood supply and
+         * dies, and dead bowel leaks. */
+        if (h->obstruct > 0.6f) {
+            h->organ[ORG_GUT] = maxf(0.0f, h->organ[ORG_GUT] - 0.035f * h->obstruct * gh);
+            if (h->organ[ORG_GUT] < 0.45f) h->peritonitis = maxf(h->peritonitis, 0.3f);
+        }
+    }
+    /* Gut killed by anything else -- shock, a burn, a tear -- leaks too. */
+    if (h->organ[ORG_GUT] < 0.15f) h->peritonitis = maxf(h->peritonitis, 0.4f);
+    if (h->peritonitis > 0.0f) {
+        const float abx = h->antibiotic > 0.0f ? 0.9f : 0.0f;
+        h->peritonitis = fclamp(h->peritonitis +
+                                    (0.3f * h->peritonitis * (1.0f - h->peritonitis) - (0.06f + abx) * h->peritonitis) *
+                                        gh,
+                                0.0f, 1.0f);
+        /* Fluid pours into the inflamed belly and out of the blood. */
+        h->water -= 0.15f * h->peritonitis * gh;
+        h->organ[ORG_GUT] = maxf(0.0f, h->organ[ORG_GUT] - 0.02f * h->peritonitis * gh);
+    }
+    if (h->food_poison > 0.0f) {
+        const float was = h->food_poison_h;
+        h->food_poison_h += gh;
+        if (was < 6.0f && h->food_poison_h >= 6.0f) health_log(h, "Your stomach turns");
+        if (h->food_poison_h >= 6.0f) {
+            h->gut_upset = maxf(h->gut_upset, 1.0f);
+            h->water -= 0.12f * h->food_poison * gh * (1.0f + 2.0f * ramp(dehyd, 0.0f, 0.1f) * 0.0f);
+        }
+        /* It is self-limiting: the body wins in a day or two, and what
+         * it has to survive is the water, not the bug. */
+        if (h->food_poison_h > 18.0f) h->food_poison = maxf(0.0f, h->food_poison - 0.08f * gh);
+    }
+}
+
 static void step_crush(health *h, float gh, float dehyd)
 {
     for (int i = 0; i < BP_COUNT; i++) {
@@ -2762,7 +2838,9 @@ static void step_parts(health *h, const health_env *e, double dt, float gh, int 
         else pn += 5.0f * bp->crush;
         /* The flank: a stone on its way down, and an infected kidney. */
         if (i == BP_ABDOMEN)
-            pn += 9.0f * colic(h) + 4.0f * h->pyelo +
+            pn += 9.0f * colic(h) + 4.0f * h->pyelo + 9.0f * h->peritonitis + 7.0f * ramp(h->appendix, 0.2f, 0.95f) +
+                  7.0f * h->obstruct * h->obstruct +
+                  (h->food_poison > 0.0f && h->food_poison_h >= 6.0f ? 3.0f * h->food_poison : 0.0f) +
                   (h->amatox > 0.0f && h->amatox_h >= 10.0f && h->amatox_h < 24.0f ? 6.0f * h->amatox : 0.0f);
         bp->pain_spike = maxf(0.0f, bp->pain_spike * (float)exp(-dt / 20.0));
         bp->pain = pn + bp->pain_spike;
@@ -4487,7 +4565,7 @@ void health_step(health *h, const health_env *e, double dt)
     float sweat = step_heat(h, e, dt, gh, p);
 
     /* ---- water */
-    float absorb = minf(h->stomach_water, 1.2f * gh * h->organ[ORG_GUT]);
+    float absorb = minf(h->stomach_water, 1.2f * gh * h->organ[ORG_GUT] * (1.0f - fclamp(h->obstruct, 0.0f, 1.0f)));
     h->stomach_water -= absorb;
     /* A step's sweat is far below the float resolution of the body's water:
      * collect it first. */
@@ -4503,7 +4581,7 @@ void health_step(health *h, const health_env *e, double dt)
     float kcal_basal = bmr * 3600.0f / 4184.0f * gh;
     float kcal_ex = maxf(0.0f, p - bmr) * fdt / 4184.0f;
     float carb = 0.4f * kcal_basal + (0.5f + 0.45f * fclamp(p / crit_power, 0.0f, 1.0f)) * kcal_ex;
-    float digest = minf(h->stomach_kcal, 250.0f * gh * h->organ[ORG_GUT]);
+    float digest = minf(h->stomach_kcal, 250.0f * gh * h->organ[ORG_GUT] * (1.0f - fclamp(h->obstruct, 0.0f, 1.0f)));
     h->stomach_kcal -= digest;
     h->glycogen += digest - carb;
     h->fat -= kcal_basal + kcal_ex - carb;
@@ -4533,6 +4611,7 @@ void health_step(health *h, const health_env *e, double dt)
     step_crush(h, gh, dehyd);
     step_kidney(h, gh, fdt, dehyd);
     step_amatoxin(h, gh);
+    step_gut(h, gh, dehyd);
     step_spine(h, gh);
 
     /* ---- circulation: the nerves, then the heart's timing, then the blood
@@ -5154,6 +5233,9 @@ const health_debug_kind HEALTH_DEBUG_KINDS[HEALTH_DEBUG_COUNT] = {
     {"kidney-infection", "Infection risen into a kidney", HDBG_SYSTEMIC, BP_ABDOMEN, ORG_KIDNEYS},
     {"mushroom", "Amatoxin (death cap)", HDBG_SYSTEMIC, BP_ABDOMEN, ORG_LIVER},
     {"liver-tear", "Torn liver", HDBG_SYSTEMIC, BP_ABDOMEN, ORG_LIVER},
+    {"appendicitis", "Appendicitis", HDBG_SYSTEMIC, BP_ABDOMEN, ORG_GUT},
+    {"obstruction", "Blocked bowel", HDBG_SYSTEMIC, BP_ABDOMEN, ORG_GUT},
+    {"food-poisoning", "Food poisoning", HDBG_SYSTEMIC, BP_ABDOMEN, ORG_GUT},
 };
 
 int health_debug_find(const char *name)
@@ -5379,6 +5461,19 @@ void health_injure(health *h, int kind, int part)
         h->amatox = 1.0f;
         h->amatox_h = 0.0f;
         health_log(h, "Debug: a meal of death caps");
+        break;
+    case 77: /* appendicitis: it has started, and it is now a clock */
+        h->appendix = maxf(h->appendix, 0.05f);
+        health_log(h, "Debug: appendicitis");
+        break;
+    case 78: /* obstruction: nothing is passing */
+        h->obstruct = maxf(h->obstruct, 0.8f);
+        health_log(h, "Debug: a blocked bowel");
+        break;
+    case 79: /* food-poisoning: eaten, and the clock starts */
+        h->food_poison = 1.0f;
+        h->food_poison_h = 0.0f;
+        health_log(h, "Debug: food poisoning");
         break;
     case 76: /* liver-tear: blunt trauma to the right upper abdomen */
         h->organ[ORG_LIVER] = minf(h->organ[ORG_LIVER], 0.55f);
@@ -5996,6 +6091,11 @@ static const wire_field HEALTH_FIELDS[] = {
     H(pyelo),
     H(amatox),
     H(amatox_h),
+    H(appendix),
+    H(peritonitis),
+    H(obstruct),
+    H(food_poison),
+    H(food_poison_h),
     H(mind.ok[0][0]),
     H(mind.ok[0][1]),
     H(mind.ok[1][0]),

@@ -152,6 +152,9 @@ static void test_each_kind_persists(void)
         else if (!strcmp(k->name, "stone")) ok = h->stone > 0.9f && h->part[BP_ABDOMEN].pain > 2.0f;
         else if (!strcmp(k->name, "kidney-infection")) ok = h->pyelo > 0.25f;
         else if (!strcmp(k->name, "mushroom")) ok = h->amatox > 0.9f && h->organ[ORG_LIVER] > 0.9f; /* not yet */
+        else if (!strcmp(k->name, "appendicitis")) ok = h->appendix > 0.0f && h->peritonitis == 0.0f;
+        else if (!strcmp(k->name, "obstruction")) ok = h->obstruct > 0.7f && h->part[BP_ABDOMEN].pain > 2.0f;
+        else if (!strcmp(k->name, "food-poisoning")) ok = h->food_poison > 0.9f && h->gut_upset == 0.0f; /* latent */
         else if (!strcmp(k->name, "liver-tear"))
             ok = h->organ[ORG_LIVER] < 0.6f && h->part[BP_ABDOMEN].internal > 10.0f;
         else ok = 0; /* an entry was added without teaching this test about it */

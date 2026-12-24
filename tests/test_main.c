@@ -2981,6 +2981,7 @@ static const test_suite SUITES[] = {
     SUITE(test_chem_all),
     SUITE(test_kidney_all),
     SUITE(test_liver_all),
+    SUITE(test_gut_all),
 };
 
 int main(int argc, char **argv)

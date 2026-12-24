@@ -479,6 +479,17 @@ typedef struct health {
      * dangerous. */
     float amatox;
     float amatox_h;
+    /* The gut's own troubles. The appendix swells until it bursts;
+     * anything that bursts, or any length of bowel that dies, leaves
+     * peritonitis behind, which is what actually kills. An obstruction
+     * stops everything passing and pours the body's water into the
+     * bowel above it. Food poisoning keeps its own clock, since like
+     * amatoxin it does nothing for hours and then everything at once. */
+    float appendix;
+    float peritonitis;
+    float obstruct;
+    float food_poison;
+    float food_poison_h;
     float shock_debt; /* minutes of starved tissue: past ~3, shock turns irreversible */
     float temp; /* core, degrees C */
     float vaso; /* 0 vasoconstricted .. 1 dilated skin */
@@ -877,7 +888,7 @@ typedef struct {
 } health_debug_kind;
 
 extern const health_debug_kind HEALTH_DEBUG_KINDS[];
-#define HEALTH_DEBUG_COUNT 77
+#define HEALTH_DEBUG_COUNT 80
 
 /* The debug menu's targets: the seven body parts, then the six organs,
  * then the whole body. Each entry is listed under every target it fits:

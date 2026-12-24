@@ -729,6 +729,32 @@ adds is the rest of the picture.
 - **A torn liver** bleeds into the abdomen, which the blunt-trauma path
   already does; `--hurt liver-tear` reaches it directly.
 
+### The gut
+
+Four illnesses with two shared endings: **peritonitis**, from anything
+that bursts or any length of bowel that dies, and the water a sick gut
+loses. Peritonitis is what actually kills, seeding the blood the way an
+infected kidney does.
+
+- **Appendicitis** is a clock. It swells whatever anyone does and
+  either it comes out or it bursts, and the pain moves while it swells:
+  a vague ache around the navel at first, sharp and low on the right by
+  the end. That movement is the sign that tells it from everything else
+  in an abdomen. The trap is that bursting *eases* the pain — measured,
+  7.0 falling to 3.6 — just as the thing that will kill begins.
+- **An obstruction** stops everything passing, so nothing is absorbed
+  however much is drunk, and the body's own water pours into the bowel
+  above the blockage and is lost to it: an obstruction dries a body out
+  while it drinks. The bowel above keeps filling and tightens, and held
+  tight long enough it loses its blood supply and dies. Measured: the
+  bowel is failing by 16 hours, dead and leaking by 24, septic and
+  febrile by 32.
+- **Food poisoning** does nothing for six hours, then everything at
+  once, then lets go within a day or two. It leaves the gut itself
+  undamaged; what has to be survived is the water, not the bug.
+- **Dead gut from any cause leaks**, not only from a blockage, so the
+  shock and burns that already damage it reach the same ending.
+
 The `--hurt` entries `starve`, `dehydrate`, `low-sugar` and `acidosis`
 each start a process rather than setting its end, so the body walks into
 the state and can be caught on the way. `low-sugar` is an insulin excess
