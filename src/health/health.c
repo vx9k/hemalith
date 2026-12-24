@@ -799,16 +799,22 @@ const char *health_spine_name(int level)
 void health_spinal_injure(health *h, int level, int complete)
 {
     if (h->dead || level <= SPINE_NONE || level >= SPINE_COUNT) return;
-    if (h->spine_level == level && h->spine_complete == (complete != 0)) return;
+    /* The cord does not heal, so a second injury only adds to the first:
+     * the higher level stands, and it is complete if either lesion is. With
+     * one level for the whole cord that overstates a partial lesion above a
+     * complete one, but never gives a paralysed limb back. */
+    complete = complete || h->spine_complete;
+    if (h->spine_level != SPINE_NONE && h->spine_level < level) level = h->spine_level;
+    if (h->spine_level == level && h->spine_complete == complete) return;
     h->spine_level = level;
-    h->spine_complete = complete != 0;
+    h->spine_complete = complete;
     /* The sympathetic preganglionic neurons sit in T1 to L2 and lose their
      * supraspinal drive below the lesion. A lesion at T6 or above takes the
      * splanchnic bed and, at the cervical levels, the cardiac accelerators
      * too: vasodilation, venous pooling and a pulse the vagus alone slows
      * (Furlan & Fehlings 2008, CREDITS.md). */
     const int high = level <= SPINE_T6;
-    h->spine_shock = high ? (h->spine_complete ? 1.0f : 0.55f) : 0.0f;
+    h->spine_shock = maxf(h->spine_shock, high ? (h->spine_complete ? 1.0f : 0.55f) : 0.0f);
     h->hurt_flash = maxf(h->hurt_flash, 0.4f);
     health_log(h, "%s spinal cord injury at %s", h->spine_complete ? "Complete" : "Incomplete",
                health_spine_name(level));
@@ -3691,8 +3697,6 @@ float health_qtc(const health *h)
     return (h->cond.apd + 0.08f) / sqrtf(rr); /* Bazett */
 }
 
-/* Diarrhoea, vomiting (above) and drink waste potassium and magnesium;
- * meals bring them back, and the kidneys clear an injection's extra. */
 /* Neurogenic shock is the acute loss of sympathetic tone after a high
  * lesion. The isolated cord slowly regains some resting tone, but the
  * supraspinal control does not return: a quarter of the loss stays as
@@ -3708,6 +3712,8 @@ static void step_spine(health *h, float gh)
     if (h->spine_shock < 0.01f) h->spine_shock = 0.0f;
 }
 
+/* Diarrhoea, vomiting (above) and drink waste potassium and magnesium;
+ * meals bring them back, and the kidneys clear an injection's extra. */
 static void step_salts(health *h, float gh)
 {
     if (h->gut_upset > 0.0f) {

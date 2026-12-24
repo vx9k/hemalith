@@ -218,6 +218,27 @@ static void test_trauma(void)
     mem_free(h);
 }
 
+/* Two injuries: the cord does not heal, so a later one can only add to the
+ * first. A blow lower down must not give a paralysed arm back. */
+static void test_second_injury(void)
+{
+    health *h = at_level(SPINE_C5, 1);
+    h->spine_shock = 0.4f; /* some hours on */
+    health_blunt(h, BP_ABDOMEN, 32.0);
+    CHECK(h->spine_level == SPINE_C5 && h->spine_complete == 1 && h->spine_shock == 0.4f);
+    CHECK(health_spinal_strength(h, BP_RARM) == 0.40f);
+    health_spinal_injure(h, SPINE_C5, 0);
+    CHECK(h->spine_complete == 1);
+    mem_free(h);
+
+    h = at_level(SPINE_L1, 1);
+    health_spinal_injure(h, SPINE_T4, 0);
+    CHECK(h->spine_level == SPINE_T4 && h->spine_shock > 0.5f);
+    health_spinal_injure(h, SPINE_T4, 1);
+    CHECK(h->spine_complete == 1 && h->spine_shock == 1.0f);
+    mem_free(h);
+}
+
 /* Direct autonomic step: the same pressure and gain with the sympathetic
  * outflow cut gives less resistance, more venous volume, more vagal tone
  * and a lower sympathetic reading. */
@@ -286,6 +307,7 @@ void test_spinal_all(void)
     TEST_PART(test_neurogenic_shock);
     TEST_PART(test_state);
     TEST_PART(test_trauma);
+    TEST_PART(test_second_injury);
     TEST_PART(test_autonomic_cut);
     TEST_PART(test_wire_and_save);
 }

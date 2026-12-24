@@ -497,6 +497,7 @@ Myocardial infarction:
   neurogenic shock gives way to persistent orthostatic intolerance rather
   than to normal control, which sets the residual tone loss the model
   keeps after the first days. `src/health/health.c`.
+
 ### Body: the skeleton
 
 - Paolo de Leva, "Adjustments to Zatsiorsky-Seluyanov's segment inertia
