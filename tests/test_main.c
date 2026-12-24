@@ -2982,6 +2982,7 @@ static const test_suite SUITES[] = {
     SPLIT(test_kidney_all, 6),
     SPLIT(test_liver_all, 6),
     SPLIT(test_gut_all, 6),
+    SPLIT(test_hyperk_all, 10),
 };
 
 int main(int argc, char **argv)

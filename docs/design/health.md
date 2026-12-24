@@ -755,6 +755,49 @@ infected kidney does.
 - **Dead gut from any cause leaks**, not only from a blockage, so the
   shock and burns that already damage it reach the same ending.
 
+### Potassium and heat
+
+The two that finish stage 5 are one story told twice, because heat
+reaches the heart through the potassium that cooked muscle lets go.
+
+**Potassium rewrites the ECG in a fixed order**, from the outside in,
+and the order is the whole point: the strip says what is happening well
+before a number could. Measured on lead II, holding the potassium where
+it is put:
+
+| K (mmol/L) | T/R | QRS | P |
+|---|---|---|---|
+| 4.2 | 0.30 | 37 ms | 0.195 mV |
+| 6.5 | 0.40 | 37 ms | 0.192 mV |
+| 7.5 | 0.59 | 54 ms | 0.087 mV |
+| 8.5 | 0.74 | 83 ms | 0.048 mV |
+| 10.0 | 0.77 | 108 ms | — |
+
+The T wave peaks first, alone; then the atria go quiet and the P wave
+flattens; then conduction slows and the QRS widens until it and the T
+are a single sine wave. At 4.2 every factor is exactly one, so a body
+with normal chemistry draws the same strip it always did. The ECG is a
+poor guide to the actual number, which is why showing it is worth
+more than printing the value.
+
+**Heat stroke is a loop, not a temperature.** Sweating is water the body
+has to have, so it falls away as the body dries, and past about 41 °C
+the glands fail with the hypothalamus driving them: the hotter it gets,
+the more it sweats, the less is left to sweat with, and the less it can
+cool itself. Hot *dry* skin is what separates heat stroke from the
+exhaustion before it, and it is the moment nothing is holding the core
+down any more.
+
+What kills is the organ failure, not the heat. Measured in 44 °C air
+from the `heat-stroke` entry: sweating 244 W at 2 hours and nothing by
+10, the kidneys gone by 20, the liver falling behind them, the
+bicarbonate down from 22 to 6.6 as the dead kidneys stop holding the
+acid back, and the pressure collapsing at 22 hours. The potassium
+climbs the whole way — cooked muscle washing out through the same path
+a crush uses, with nothing crushed — but in a body this hot the
+acidosis and the kidneys usually get there first, which is what the
+real illness does too.
+
 The `--hurt` entries `starve`, `dehydrate`, `low-sugar` and `acidosis`
 each start a process rather than setting its end, so the body walks into
 the state and can be caught on the way. `low-sugar` is an insulin excess

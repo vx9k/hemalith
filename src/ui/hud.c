@@ -307,8 +307,15 @@ static void alerts_injury(const health *h, alert_list *l)
         add_alert(l, KEY, frost, "%s: %s",
                   frost == FROST_NIP ? "Frostnip" : (frost == FROST_DEEP ? "Deep frostbite" : "Frostbite"),
                   health_part_name(frost_part));
-    if (h->myoglobin > 5.0f || h->potassium > 6.0f) {
+    /* Potassium rises from a crush, from heat and from kidneys that have
+     * stopped clearing it. Only say "crush" when the myoglobin says so:
+     * the other two need water and cooling, not the same advice. */
+    if (h->myoglobin > 5.0f) {
         add_alert(l, KEY, 3, "Crush syndrome: drink");
+        return;
+    }
+    if (h->potassium > 6.0f) {
+        add_alert(l, KEY, h->potassium > 7.0f ? 3 : 2, "Potassium %.1f: heart at risk", (double)h->potassium);
         return;
     }
     for (int i = 0; i < BP_COUNT; i++)
@@ -326,6 +333,10 @@ static void alerts_needs(const health *h, alert_list *l)
     if (hun > 0.7f) add_alert(l, KEY, hun > 0.95f ? 3 : 1, "%s", hun > 0.95f ? "Starving" : "Hungry");
     if (h->temp < 35.0f)
         add_alert(l, KEY, h->temp < 32.0f ? 3 : 2, "Hypothermia %.1f" UI_CH_DEGREE "C", (double)h->temp);
+    else if (h->temp > 40.0f && h->sweat_w < 100.0f)
+        /* Hot and dry: the sweating has failed, so the core climbs on its
+         * own from here and shade alone will not bring it down. */
+        add_alert(l, KEY, 3, "Heat stroke %.1f" UI_CH_DEGREE "C: not sweating", (double)h->temp);
     else if (h->temp > 38.3f)
         add_alert(l, KEY, h->temp > 40.0f ? 3 : 1, "%s %.1f" UI_CH_DEGREE "C",
                   h->sepsis > 0.1f ? "Fever" : "Overheating", (double)h->temp);
