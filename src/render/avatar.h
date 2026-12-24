@@ -1,11 +1,16 @@
 /* The players' figure: boxes on the skeleton of skeleton.h (segment
- * lengths as fractions of a 1.75 m height, after Drillis & Contini) in a
- * bare linen base layer, posed from joint angles measured in human gait
- * studies. It walks, runs and sneaks at the speed it is moved, with the
- * stride growing with speed so the cadence stays human, and stands on its
- * lowest point. The player sees their own figure from its eyes, without
- * the head. Clothing, held items and the first-person arm are not here;
- * this only draws the body. No window or GPU. */
+ * lengths as fractions of a 1.75 m height, after Drillis & Contini),
+ * posed from joint angles measured in human gait studies. The drawn body
+ * has its own set of boxes (avatar.c's VISUAL, 58 of them) with more
+ * muscle and clothing than the 35 coarser boxes the ragdoll collides
+ * with: tapered arms and calves, a hand, a green linen shirt with short
+ * sleeves, blue-grey trousers, a belt, shoes and a brow. It walks, runs and
+ * sneaks at the speed it is moved, with the stride growing with speed so
+ * the cadence stays human, stands on its lowest point, rolls the foot over
+ * the toes at toe-off and leaves the ground in the flight phase of a run.
+ * The player sees their own figure from its eyes, without the head. Held
+ * items and the first-person arm are not here; this only draws the body.
+ * No window or GPU. */
 #ifndef HM_AVATAR_H
 #define HM_AVATAR_H
 
@@ -13,7 +18,7 @@
 #include "posture.h"
 #include "skeleton.h"
 
-#define AVATAR_BOXES 35
+#define AVATAR_BOXES 58
 
 /* How a figure is moving, kept between frames. */
 typedef struct {

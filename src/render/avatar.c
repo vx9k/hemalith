@@ -14,23 +14,128 @@
 #define PI_F 3.14159265f
 #define DEG (PI_F / 180.0f)
 
-/* Each flesh box's layers, in skeleton.c's order (skel_flesh). */
+/* The figure's boxes. They are the old flesh boxes with more muscle and
+ * bone under the skin: wider upper arms and forearms, a palm that is a
+ * hand rather than a stick, thighs and calves with a belly, buttocks under
+ * the trousers, and a chest with pectorals. The ragdoll keeps its own
+ * coarser boxes (skeleton.c's skel_flesh): these are only what is drawn,
+ * so the body can look right without changing what collides. */
+#define HEM 0.12f
+#define RIBS 0.29f
+/* Laid out by hand: clang-format versions disagree on the braces in ARM and LEG. */
+/* clang-format off */
+static const sk_box VISUAL[AVATAR_BOXES] = {
+    {SK_PELVIS, 0.35f, 0.22f, -0.06f, 0.13f, 0.0f, 0.0f},
+    {SK_ABDOMEN, 0.27f, 0.19f, HEM - SK_NAVEL, RIBS - SK_NAVEL, 0.0f, -SK_SPINE_Z},
+    {SK_CHEST, 0.32f, 0.22f, RIBS - SK_XIPHOID, SK_CHEST_TOP + 0.02f, 0.0f, -SK_SPINE_Z},
+    {SK_SCAPULA_R, 0.06f, 0.12f, 0.0f, 0.03f, 0.065f, 0.06f},
+    {SK_NECK, 0.115f, 0.11f, -0.02f, SK_CHIN_Y - SK_SHOULDER_Y - 0.02f, 0.0f, 0.0f},
+    {SK_HEAD, 0.16f, 0.2f, 0.0f, SK_HEAD_H - 0.025f, 0.0f, -0.01f}, /* face */
+    {SK_HEAD, 0.168f, 0.21f, SK_HEAD_H - 0.05f, SK_HEAD_H, 0.0f, 0.0f}, /* hair */
+    {SK_HEAD, 0.176f, 0.09f, 0.04f, SK_HEAD_H - 0.03f, 0.0f, 0.08f},
+    {SK_HEAD, 0.03f, 0.03f, 0.06f, 0.1f, 0.0f, -0.12f}, /* nose */
+    {SK_SCAPULA_L, 0.06f, 0.12f, 0.0f, 0.03f, -0.065f, 0.06f},
+    {SK_JAW, 0.13f, 0.04f, -0.06f, -0.025f, 0.0f, -0.095f}, /* the chin */
+#define ARM(s, sx)                                                                       \
+    {SK_SHOULDER_##s, 0.12f, 0.115f, 0.03f, -0.13f, 0.0f, 0.0f},                         \
+        {SK_SHOULDER_##s, 0.115f, 0.11f, -0.13f, -SK_UPPER_ARM, 0.0f, 0.0f},               \
+        {SK_SHOULDER_##s + 1, 0.09f, 0.085f, 0.0f, -0.16f, 0.0f, 0.0f},                  \
+        {SK_SHOULDER_##s + 1, 0.07f, 0.075f, -0.155f, -SK_FOREARM + 0.01f, 0.0f, 0.0f},   \
+        {SK_SHOULDER_##s + 2, 0.055f, 0.12f, 0.0f, -SK_PALM, 0.0f, 0.0f},                  \
+        {SK_SHOULDER_##s + 3, 0.05f, 0.105f, 0.0f, -SK_KNUCKLE, 0.0f, 0.0f},             \
+        {SK_SHOULDER_##s + 5, 0.045f, 0.10f, 0.0f, -0.04f, 0.0f, 0.0f},                    \
+        {SK_SHOULDER_##s + 4, 0.04f, 0.04f, 0.0f, -0.06f, 0.0f, 0.0f}
+    ARM(R, 1.0f),
+    ARM(L, -1.0f),
+#undef ARM
+#define LEG(s, sx)                                                                         \
+    {SK_HIP_##s, 0.135f, 0.15f, 0.02f, -0.20f, -(sx) * 0.045f, 0.0f},                     \
+        {SK_HIP_##s, 0.13f, 0.145f, -0.20f, -SK_THIGH, -(sx) * 0.045f, 0.0f},               \
+        {SK_HIP_##s + 1, 0.12f, 0.13f, 0.0f, -SK_SHANK + 0.01f, -(sx) * 0.018f, 0.0f},        \
+        {SK_HIP_##s + 2, 0.11f, SK_FOOT_LEN - SK_TOES, 0.015f, -SK_ANKLE_Y, -(sx) * 0.018f,   \
+         -((SK_FOOT_LEN - SK_TOES) * 0.5f - SK_HEEL)},                                      \
+        {SK_HIP_##s + 3, 0.11f, SK_TOES, 0.015f, -0.02f, -(sx) * 0.045f, -0.5f * SK_TOES}
+    LEG(R, 1.0f),
+    LEG(L, -1.0f),
+#undef LEG
+    /* The chest's plate and the abdominal wall, on their own bones. */
+    {SK_CHEST, 0.20f, 0.04f, -0.02f, 0.10f, 0.0f, -0.135f},
+    {SK_ABDOMEN, 0.10f, 0.03f, HEM - SK_NAVEL + 0.02f, RIBS - SK_NAVEL - 0.02f, 0.0f, -0.13f},
+    /* A forearm belly per arm. */
+    {SK_SHOULDER_R + 1, 0.09f, 0.085f, -0.02f, -0.14f, 0.0f, 0.0f},
+    {SK_SHOULDER_L + 1, 0.09f, 0.085f, -0.02f, -0.14f, 0.0f, 0.0f},
+    /* The knee and the calf. */
+    {SK_HIP_R + 1, 0.125f, 0.13f, -0.02f, 0.02f, -0.045f, 0.0f},
+    {SK_HIP_L + 1, 0.125f, 0.13f, -0.02f, 0.02f, 0.045f, 0.0f},
+    {SK_HIP_R + 1, 0.125f, 0.135f, -0.02f, -0.16f, -0.045f, 0.0f},
+    {SK_HIP_L + 1, 0.125f, 0.135f, -0.02f, -0.16f, 0.045f, 0.0f},
+    /* Cheeks, ears and the sides of the hair. */
+    {SK_HEAD, 0.055f, 0.045f, 0.02f, 0.10f, 0.045f, -0.09f},
+    {SK_HEAD, 0.055f, 0.045f, 0.02f, 0.10f, -0.045f, -0.09f},
+    {SK_HEAD, 0.025f, 0.045f, 0.04f, 0.08f, 0.083f, 0.0f},
+    {SK_HEAD, 0.025f, 0.045f, 0.04f, 0.08f, -0.083f, 0.0f},
+    {SK_HEAD, 0.04f, 0.19f, 0.02f, SK_HEAD_H - 0.03f, 0.084f, 0.01f},
+    {SK_HEAD, 0.04f, 0.19f, 0.02f, SK_HEAD_H - 0.03f, -0.084f, 0.01f},
+    /* The buttocks behind the pelvis, on the seat's own bottom. */
+    {SK_PELVIS, 0.30f, 0.10f, 0.02f, -0.06f, 0.0f, 0.07f},
+    /* The belt. */
+    {SK_PELVIS, 0.35f, 0.22f, 0.10f, 0.14f, 0.0f, 0.0f},
+    /* A shoe over each foot and toe. */
+    {SK_HIP_R + 2, 0.12f, SK_FOOT_LEN - SK_TOES + 0.015f, 0.03f, -SK_ANKLE_Y, -0.018f,
+     -((SK_FOOT_LEN - SK_TOES) * 0.5f - SK_HEEL)},
+    {SK_HIP_L + 2, 0.12f, SK_FOOT_LEN - SK_TOES + 0.015f, 0.03f, -SK_ANKLE_Y, 0.018f,
+     -((SK_FOOT_LEN - SK_TOES) * 0.5f - SK_HEEL)},
+    {SK_HIP_R + 3, 0.11f, SK_TOES + 0.01f, 0.02f, -0.02f, -0.045f, -0.5f * SK_TOES},
+    {SK_HIP_L + 3, 0.11f, SK_TOES + 0.01f, 0.02f, -0.02f, 0.045f, -0.5f * SK_TOES},
+    /* The fringe over the brow. */
+    {SK_HEAD, 0.165f, 0.06f, 0.135f, 0.19f, 0.0f, -0.095f},
+};
+/* clang-format on */
+_Static_assert(AVATAR_BOXES == (int)(sizeof VISUAL / sizeof VISUAL[0]), "AVATAR_BOXES is the table's length");
+
 #define SKIN ((uint32_t)T_SKIN * 0x010101u)
 #define LINEN ((uint32_t)T_LINEN * 0x010101u)
 #define SHORTS ((uint32_t)T_LINEN_DARK * 0x010101u)
 #define HAIR ((uint32_t)T_HAIR * 0x010101u)
-#define ARM SKIN, SKIN, SKIN, SKIN, SKIN, SKIN, SKIN
-#define LEG SHORTS, SKIN, SKIN, SKIN, SKIN
-static const uint32_t TEX[AVATAR_BOXES] = {SHORTS, LINEN, LINEN, SKIN, SKIN, 0 /* face: set below */,
-                                           HAIR,   HAIR,  SKIN,  SKIN, SKIN, ARM,
-                                           ARM,    LEG,   LEG};
-#undef ARM
-#undef LEG
-_Static_assert(AVATAR_BOXES == SK_FLESH, "a box per flesh box");
+#define ARM_TEX LINEN, SKIN, SKIN, SKIN, SKIN, SKIN, SKIN, SKIN
+#define LEG_TEX SHORTS, SHORTS, SHORTS, SKIN, SKIN
+static const uint32_t TEX[AVATAR_BOXES] = {
+    SHORTS,  LINEN,   LINEN,   LINEN,  SKIN,  0 /* face: set below */,
+    HAIR,    HAIR,    SKIN,    LINEN,  SKIN,  ARM_TEX,
+    ARM_TEX, LEG_TEX, LEG_TEX, LINEN,  LINEN,                            /* the chest plate and the belly */
+    SKIN,    SKIN,                                    /* forearm belly */
+    SHORTS,  SHORTS,  SHORTS,  SHORTS,                /* knees and calves */
+    SKIN,    SKIN,    SKIN,    SKIN,   HAIR,  HAIR,      /* cheeks, ears and hair */
+    SHORTS,                                             /* the buttocks */
+    SHORTS,                                             /* the belt */
+    SHORTS,  SHORTS,  SHORTS,  SHORTS,                  /* shoes */
+    HAIR,                                                /* fringe */
+};
+#undef ARM_TEX
+#undef LEG_TEX
+/* Dyed linen and leather: the shirt is a muted green, the trousers blue-grey,
+ * the belt darker and the shoes nearly black. The tint multiplies the
+ * generated linen, so the weave still shows through. */
+#define SHIRT_RGB 0x6B7D5F
+#define SHORTS_RGB 0x3E4A5A
+#define BELT_RGB 0x3A2A1F
+#define SHOE_RGB 0x241B16
+static const uint32_t TINT[AVATAR_BOXES] = {
+    SHORTS_RGB, SHIRT_RGB,  SHIRT_RGB,  SHIRT_RGB,  0,          0,        0,        0,          0,          SHIRT_RGB,
+    0,          SHIRT_RGB,  0,          0,          0,          0,        0,        0,          0,          SHIRT_RGB,
+    0,          0,          0,          0,          0,          0,        0,        SHORTS_RGB, SHORTS_RGB, SHORTS_RGB,
+    0,          0,          SHORTS_RGB, SHORTS_RGB, SHORTS_RGB, 0,        0,        SHIRT_RGB,  SHIRT_RGB,  0,
+    0,          SHORTS_RGB, SHORTS_RGB, SHORTS_RGB, SHORTS_RGB, 0,        0,        0,          0,          0,
+    0,          SHORTS_RGB, BELT_RGB,   SHOE_RGB,   SHOE_RGB,   SHOE_RGB, SHOE_RGB, 0,
+};
+#undef SHIRT_RGB
+#undef SHORTS_RGB
+#undef BELT_RGB
+#undef SHOE_RGB
 #define FACE_BOX 5
 #define CHEST_BOX 2
 
-int avatar_box_bone(int box) { return box >= 0 && box < AVATAR_BOXES ? skel_flesh(box)->bone : -1; }
+int avatar_box_bone(int box) { return box >= 0 && box < AVATAR_BOXES ? VISUAL[box].bone : -1; }
 
 int avatar_bone_parent(int bone)
 {
@@ -283,6 +388,24 @@ void avatar_anim_update(avatar_anim *a, double x, double z, int sneaking, int fl
 
 static float unit(float v) { return isfinite(v) ? anim_clamp01(v) : 0.0f; }
 
+/* Running leaves the ground between toe-off and the next heel strike,
+ * around 40 to 50% and 90 to 100% of the stride. The whole figure rises
+ * 8 cm at the fast end, so both feet can be clear of the ground while the
+ * arms and legs are in the air. */
+static float air_lift(const avatar_anim *a)
+{
+    float v = isfinite(a->speed) ? fmaxf(a->speed, 0.0f) : 0.0f;
+    float r = run_weight(v) * (1.0f - unit(a->sneak));
+    if (r <= 0.0f || unit(a->lie) > 0.0f || unit(a->sit) > 0.0f || unit(a->kneel) > 0.0f || unit(a->crawl) > 0.0f ||
+        unit(a->prop) > 0.0f || unit(a->hang) > 0.0f || unit(a->limp_w) > 0.0f)
+        return 0.0f;
+    if (!isfinite(a->phase)) return 0.0f;
+    float p = a->phase - floorf(a->phase);
+    float f1 = smooth(0.36f, 0.43f, p) * (1.0f - smooth(0.47f, 0.50f, p));
+    float f2 = smooth(0.86f, 0.93f, p) * (1.0f - smooth(0.97f, 1.00f, p));
+    return 0.08f * r * fmaxf(f1, f2);
+}
+
 void avatar_anim_hold(avatar_anim *a, const posture_shape *s)
 {
     a->sneak = unit(s->crouch);
@@ -352,6 +475,8 @@ static void bone_angles(const joints *j, float pitch, float breath, float r[SK_B
         r[leg][2] = sx * j->stance;
         r[leg + 1][0] = -j->knee[s];
         r[leg + 2][0] = j->ankle[s];
+        /* The toes stay on the ground as the heel comes up at toe-off. */
+        r[leg + 3][0] = 0.6f * fmaxf(-j->ankle[s], 0.0f);
     }
 }
 
@@ -503,21 +628,22 @@ static float pose(const avatar_anim *a, float yaw, float pitch, int dead, float 
     for (int k = 0; k < 3; k++) eyes[k] = w[SK_HEAD].p[k] + at[k];
     float low = 1e9f, seat = 1e9f;
     for (int i = 0; i < AVATAR_BOXES; i++) {
-        const xform *x = &w[skel_flesh(i)->bone];
+        const xform *x = &w[VISUAL[i].bone];
         float sy = 1.0f, sz = 1.0f;
         if (i == CHEST_BOX) { /* the ribs rise and the chest deepens a little with each breath */
             sy += 0.008f * breath;
             sz += 0.02f * breath;
         }
-        const float c[3] = {skel_flesh(i)->x, 0.5f * (skel_flesh(i)->y0 + skel_flesh(i)->y1), skel_flesh(i)->z};
+        const float c[3] = {VISUAL[i].x, 0.5f * (VISUAL[i].y0 + VISUAL[i].y1), VISUAL[i].z};
         float r[3] = {0};
         quat_apply(x->q, c, r);
         for (int k = 0; k < 3; k++) e[i].pos[k] = x->p[k] + r[k];
         entity_set_rot(&e[i], x->q);
-        e[i].scale[0] = skel_flesh(i)->w;
-        e[i].scale[1] = fabsf(skel_flesh(i)->y1 - skel_flesh(i)->y0) * sy;
-        e[i].scale[2] = skel_flesh(i)->d * sz;
+        e[i].scale[0] = VISUAL[i].w;
+        e[i].scale[1] = fabsf(VISUAL[i].y1 - VISUAL[i].y0) * sy;
+        e[i].scale[2] = VISUAL[i].d * sz;
         e[i].tex = i == FACE_BOX ? entity_tex(T_SKIN, T_SKIN, T_SKIN, T_FACE) : TEX[i];
+        e[i].tint = TINT[i] ? entity_tint(TINT[i]) : 0;
         e[i].light = light;
         for (int c8 = 0; c8 < 8; c8++) {
             const float v[3] = {(c8 & 1 ? 0.5f : -0.5f) * e[i].scale[0], (c8 & 2 ? 0.5f : -0.5f) * e[i].scale[1],
@@ -525,7 +651,7 @@ static float pose(const avatar_anim *a, float yaw, float pitch, int dead, float 
             float o[3] = {0};
             quat_apply(x->q, v, o);
             low = fminf(low, e[i].pos[1] + o[1]);
-            if (!hangs(skel_flesh(i)->bone)) seat = fminf(seat, e[i].pos[1] + o[1]);
+            if (!hangs(VISUAL[i].bone)) seat = fminf(seat, e[i].pos[1] + o[1]);
         }
     }
     return low + (seat - low) * unit(a->hang) * (1.0f - unit(a->lie));
@@ -539,12 +665,14 @@ int avatar_build(const avatar_anim *a, const float feet[3], float yaw, float pit
     float eyes[3] = {0};
     float low = pose(a, yaw, pitch, dead, light, e, eyes, NULL);
     /* Stand on the lowest point, a heel or a toe walking: the hips rise and
-     * fall because the legs do, with no bob added. */
+     * fall because the legs do, with no bob added. Running adds the flight
+     * between steps. */
+    const float lift = dead ? 0.0f : air_lift(a);
     int n = max < AVATAR_BOXES ? max : AVATAR_BOXES;
     for (int i = 0; i < n; i++) {
         out[i] = e[i];
         out[i].pos[0] += feet[0];
-        out[i].pos[1] += feet[1] - low;
+        out[i].pos[1] += feet[1] - low + lift;
         out[i].pos[2] += feet[2];
     }
     return n;
@@ -557,10 +685,10 @@ int avatar_build_self(const avatar_anim *a, const float eye[3], float feet_y, fl
     entity_instance e[AVATAR_BOXES] = {0};
     float eyes[3] = {0};
     float low = pose(a, yaw, pitch, 0, light, e, eyes, NULL);
-    const float shift[3] = {eye[0] - eyes[0], feet_y - low, eye[2] - eyes[2]};
+    const float shift[3] = {eye[0] - eyes[0], feet_y - low + air_lift(a), eye[2] - eyes[2]};
     int n = 0;
     for (int i = 0; i < AVATAR_BOXES && n < max; i++) {
-        int b = skel_flesh(i)->bone;
+        int b = VISUAL[i].bone;
         if (b == SK_HEAD || b == SK_NECK || b == SK_JAW || in_arm(b)) continue;
         out[n] = e[i];
         for (int k = 0; k < 3; k++) out[n].pos[k] += shift[k];
@@ -590,12 +718,13 @@ void avatar_pose_get(const avatar_anim *a, float yaw, float pitch, int dead, ava
     entity_instance e[AVATAR_BOXES] = {0};
     xform w[SK_BONES] = {0};
     float low = pose(a, yaw, pitch, dead, 1.0f, e, out->eyes, w);
+    const float lift = dead ? 0.0f : air_lift(a);
     for (int b = 0; b < SK_BONES; b++) {
         for (int k = 0; k < 3; k++) out->at[b][k] = w[b].p[k];
-        out->at[b][1] -= low;
+        out->at[b][1] += lift - low;
         out->q[b] = w[b].q;
     }
-    out->eyes[1] -= low;
+    out->eyes[1] += lift - low;
 }
 
 void avatar_pose_map(const avatar_pose *p, int bone, const float at[3], const float dir[3], float at_out[3],

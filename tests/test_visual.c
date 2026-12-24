@@ -120,11 +120,11 @@ static void test_vm_parts(void)
     for (int i = 0; i < n; i++) CHECK(out[i].tex == (uint32_t)T_SKIN * 0x010101u);
     CHECK(vm_sane(out, n) && in_view(out[HAND].pos));
     /* The forearm tapers to a wrist and the hand sits at its far end,
-     * about 0.55 m along the arm, further from the eye. */
+     * about 0.50 m along the arm, further from the eye. */
     const entity_instance *fore = &out[0], *wrist = &out[1], *palm = &out[HAND], *fingers = &out[HAND + 1],
                           *thumb = &out[HAND + 2];
-    /* Drawn 1.3 times the figure's 8.5 cm, so the long arm doesn't look spindly. */
-    CHECK(fabsf(fore->scale[2] + wrist->scale[2] - 0.5f) < 0.03f && fabsf(fore->scale[0] - 1.3f * 0.085f) < 1e-5f);
+    /* Drawn 1.15 times the figure's 8.5 cm, so the arm doesn't fill the view. */
+    CHECK(fabsf(fore->scale[2] + wrist->scale[2] - 0.445f) < 0.03f && fabsf(fore->scale[0] - 1.15f * 0.085f) < 1e-5f);
     CHECK(wrist->scale[0] < fore->scale[0] - 0.01f && wrist->scale[1] < fore->scale[1] - 0.01f);
     CHECK(-wrist->pos[2] > -fore->pos[2] && -palm->pos[2] > -wrist->pos[2]);
     CHECK(-palm->pos[2] > -fore->pos[2] + 0.2f);
@@ -135,6 +135,10 @@ static void test_vm_parts(void)
     CHECK(-fingers->pos[2] > -palm->pos[2] && fingers->pos[1] < palm->pos[1]);
     CHECK(thumb->pos[0] < palm->pos[0] - 0.02f && thumb->scale[0] < 0.04f && thumb->scale[1] < 0.04f);
     CHECK(palm->pos[0] > 0.1f && palm->pos[1] < -0.1f); /* lower right */
+    /* The shorter, slimmer arm keeps the hand in view above the bottom edge. */
+    CHECK(in_view(palm->pos));
+    CHECK(palm->pos[1] > -0.35f && in_view(palm->pos));
+    CHECK(fore->scale[0] < 0.11f && wrist->scale[0] < fore->scale[0]);
 
     in.held_id = B_LOG;
     n = vm_run(&vm, &in, 0.5f, out);
