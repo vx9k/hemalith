@@ -1825,8 +1825,24 @@ static float gauss(float t, float mu, float sigma)
     return expf(-0.5f * d * d);
 }
 
+/* Potassium rewrites the ECG in a fixed order, because it raises the
+ * resting potential from the outside in: the T wave peaks first (the
+ * repolarising current it speeds), then the atria go quiet and the P
+ * wave flattens out, then conduction through the ventricle slows and the
+ * QRS widens until it merges with the T as a sine wave. The thresholds
+ * are the textbook ones (ERC 2021) and the slopes are this model's fit;
+ * individuals vary enough that the ECG is a poor guide to the number,
+ * which is the point of showing it. */
+static float k_tall_t(float k) { return 1.0f + 1.8f * ramp(k, 5.5f, 9.0f); }
+static float k_wide_qrs(float k) { return 1.0f + 1.6f * ramp(k, 6.5f, 10.0f); }
+static float k_p_left(float k) { return 1.0f - ramp(k, 6.5f, 8.0f); }
+
 /* The P wave of an atrial activation t s ago (lead II, mV). */
-static float ecg_p(float t) { return t < -0.1f || t > 0.3f ? 0.0f : 0.15f * gauss(t, 0.05f, 0.025f); }
+static float ecg_p(float t, float k)
+{
+    if (t < -0.1f || t > 0.3f) return 0.0f;
+    return 0.15f * k_p_left(k) * gauss(t, 0.05f, 0.025f);
+}
 
 /* The QRS and T wave of a ventricular activation t s ago; rr sets the QT.
  * A beat that starts in the ventricle itself (ectopic, VT, an escape
@@ -1842,15 +1858,19 @@ static float ecg_delta(float t)
 
 /* A ventricular complex t seconds after its activation. Repolarisation,
  * the T wave, comes as the beat's own action potential (apd, s) ends. */
-static float ecg_qrst(float t, float apd, int wide, float st_shift)
+static float ecg_qrst(float t, float apd, int wide, float st_shift, float k)
 {
     if (t < -0.1f || t > 1.2f) return 0.0f;
     float qt = 0.926f * apd / 0.30f; /* 1 for a resting beat's 0.30 s, as sqrt(0.857 s) */
+    const float w = k_wide_qrs(k), tall = k_tall_t(k);
     if (wide)
-        return 1.4f * gauss(t, 0.04f, 0.03f) - 0.7f * gauss(t, 0.11f, 0.03f) -
-               0.45f * gauss(t, 0.04f + 0.32f * qt, 0.065f * qt);
-    float v = -0.12f * gauss(t, 0.005f, 0.01f) + 1.2f * gauss(t, 0.04f, 0.012f) - 0.3f * gauss(t, 0.075f, 0.012f) +
-              0.33f * gauss(t, 0.04f + 0.25f * qt, 0.045f * qt);
+        return 1.4f * gauss(t, 0.04f * w, 0.03f * w) - 0.7f * gauss(t, 0.11f * w, 0.03f * w) -
+               0.45f * tall * gauss(t, 0.04f * w + 0.32f * qt, 0.065f * qt);
+    /* The T stands up as it peaks: taller and narrower together, so a
+     * potassium of 7 gives the tented T that is the first thing seen. */
+    float v = -0.12f * gauss(t, 0.005f, 0.01f) + 1.2f * gauss(t, 0.04f * w, 0.012f * w) -
+              0.3f * gauss(t, 0.075f * w, 0.012f * w) +
+              0.33f * tall * gauss(t, 0.04f * w + 0.25f * qt, 0.045f * qt / tall);
     if (st_shift != 0.0f && t > 0.09f && t < 0.2f * qt + 0.14f) v += st_shift;
     return v;
 }
@@ -1875,6 +1895,7 @@ static void write_samples(health *h, const health_env *e, double dt, const float
     const conduction *c = &h->cond;
     const int r = h->rhythm;
     const float st = ecg_st(h);
+    const float kk = h->potassium;
     /* Mobitz II is disease of the bundle branches, so its beats are wide too. */
     const int wide = r == RHYTHM_VT || r == RHYTHM_PVT || r == RHYTHM_AVB3 || r == RHYTHM_MOBITZ2;
     int k = 0;
@@ -1896,15 +1917,15 @@ static void write_samples(health *h, const health_env *e, double dt, const float
             float apd = newest ? c->apd : c->apd_prev;
             const int fast_atria = r == RHYTHM_AF || r == RHYTHM_FLUTTER;
             if (tv >= 0.0 && pre && !fast_atria)
-                ecg += ecg_delta((float)(ts - tv)) + ecg_qrst((float)(ts - tv) - 0.05f, apd, 0, st);
-            else if (tv >= 0.0) ecg += ecg_qrst((float)(ts - tv), apd, wide || ectopic || pre, st);
+                ecg += ecg_delta((float)(ts - tv)) + ecg_qrst((float)(ts - tv) - 0.05f, apd, 0, st, kk);
+            else if (tv >= 0.0) ecg += ecg_qrst((float)(ts - tv), apd, wide || ectopic || pre, st, kk);
             /* At a fast rate the beat before is still repolarising: its T
              * wave runs on under this one. */
             if (newest && c->prev_vent >= 0.0)
                 ecg += ecg_qrst((float)(ts - c->prev_vent) - (c->prev_pre && !fast_atria ? 0.05f : 0.0f), c->apd_prev,
-                                wide || c->prev_ectopic || c->prev_paced || (c->prev_pre && fast_atria), st);
+                                wide || c->prev_ectopic || c->prev_paced || (c->prev_pre && fast_atria), st, kk);
             double ta = ts >= c->t_atria ? c->t_atria : h->atria_prev;
-            if (ta >= 0.0 && cond_atria_on(r) > 0.0f) ecg += ecg_p((float)(ts - ta));
+            if (ta >= 0.0 && cond_atria_on(r) > 0.0f) ecg += ecg_p((float)(ts - ta), kk);
             /* Torsades: the complexes swell and shrink and flip about the
              * baseline every second or two, twisting on their points. */
             if (h->tdp) ecg *= 1.3f * cosf(2.6f * s);
@@ -2453,6 +2474,15 @@ static float step_heat(health *h, const health_env *e, double dt, float gh, floa
                           1.0f);
     h->vaso = lag(h->vaso, vaso_t, dt, 20.0);
     float sweat = fclamp(800.0f * (tc - set - 0.1f + 0.1f * (tsk - 34.0f)), 0.0f, 900.0f) * (1.0f - sub);
+    /* Sweat is water the body has to have: a litre down, the rate falls,
+     * and at four or five there is nothing left to give. This is the loop
+     * heat stroke turns on - the hotter it gets the more it sweats, the
+     * less water is left, and the less it can cool itself. */
+    sweat *= 1.0f - ramp(dehydration(h), 0.02f, 0.1f);
+    /* And past about 41 C the glands fail with the hypothalamus driving
+     * them. Hot dry skin is what separates heat stroke from the
+     * exhaustion that comes before it (ERC 2021). */
+    sweat *= 1.0f - ramp(tc, 41.0f, 42.5f);
     h->sweat_w = sweat;
 
     /* Wet clothes: soaked in seconds under water; they dry by evaporation,
@@ -2768,6 +2798,11 @@ static void step_crush(health *h, float gh, float dehyd)
             bp->crush_released = minf(bp->crush_released, bp->crush);
         }
     }
+    /* Heat breaks muscle down the way a crush does: past about 40 C the
+     * fibres come apart, and what they held leaves through the same path.
+     * This is how heat stroke reaches the heart - not the temperature
+     * itself but the potassium the cooked muscle lets go. */
+    if (h->temp > 40.0f) h->reperfused += (h->temp - 40.0f) * 1.2f * gh;
     float kid = h->organ[ORG_KIDNEYS];
     float wash = h->reperfused * minf(1.0f, gh);
     h->reperfused -= wash;
@@ -4349,8 +4384,13 @@ static void organ_stress(health *h, float dehyd, float fdt)
     if (h->map < 60.0f) h->organ[ORG_KIDNEYS] -= (60.0f - h->map) / 60.0f * fdt / 1800.0f;
     if (dehyd > 0.08f) h->organ[ORG_KIDNEYS] -= (dehyd - 0.08f) * fdt / 600.0f;
     /* Heat stroke: above about 40 C the tubules cook, which is why heat
-     * stroke and kidney failure arrive together. */
-    if (h->temp > 40.0f) h->organ[ORG_KIDNEYS] -= (h->temp - 40.0f) * fdt / 240.0f;
+     * stroke and kidney failure arrive together. The liver cooks with
+     * them - it is the organ heat stroke damages most reliably, and the
+     * jaundice and the lost clotting factors follow a day or two later. */
+    if (h->temp > 40.0f) {
+        h->organ[ORG_KIDNEYS] -= (h->temp - 40.0f) * fdt / 240.0f;
+        h->organ[ORG_LIVER] -= (h->temp - 40.0f) * fdt / 600.0f;
+    }
     if (h->sepsis > 0.5f) {
         h->organ[ORG_KIDNEYS] -= (h->sepsis - 0.5f) * fdt / 900.0f;
         h->organ[ORG_LIVER] -= (h->sepsis - 0.5f) * fdt / 1500.0f;
@@ -5236,6 +5276,8 @@ const health_debug_kind HEALTH_DEBUG_KINDS[HEALTH_DEBUG_COUNT] = {
     {"appendicitis", "Appendicitis", HDBG_SYSTEMIC, BP_ABDOMEN, ORG_GUT},
     {"obstruction", "Blocked bowel", HDBG_SYSTEMIC, BP_ABDOMEN, ORG_GUT},
     {"food-poisoning", "Food poisoning", HDBG_SYSTEMIC, BP_ABDOMEN, ORG_GUT},
+    {"hyperkalemia", "High potassium (6.5 mmol/L)", HDBG_SYSTEMIC, BP_CHEST, ORG_KIDNEYS},
+    {"heat-stroke", "Heat stroke (core 40.5" DEG "C)", HDBG_SYSTEMIC, BP_HEAD, ORG_KIDNEYS},
 };
 
 int health_debug_find(const char *name)
@@ -5479,6 +5521,15 @@ void health_injure(health *h, int kind, int part)
         h->organ[ORG_LIVER] = minf(h->organ[ORG_LIVER], 0.55f);
         h->part[BP_ABDOMEN].internal = maxf(h->part[BP_ABDOMEN].internal, 22.0f);
         health_log(h, "Debug: a torn liver");
+        break;
+    case 80: /* hyperkalemia: high enough to show on the ECG, not to arrest */
+        h->potassium = maxf(h->potassium, 6.5f);
+        health_log(h, "Debug: high potassium");
+        break;
+    case 81: /* heat-stroke: at the core temperature where it runs away */
+        h->temp = maxf(h->temp, 40.5f);
+        h->water = minf(h->water, WATER_NORMAL * 0.93f); /* sweated out getting there */
+        health_log(h, "Debug: heat stroke");
         break;
     default: break;
     }

@@ -178,5 +178,6 @@ void test_chem_all(void);
 void test_kidney_all(void);
 void test_liver_all(void);
 void test_gut_all(void);
+void test_hyperk_all(void);
 
 #endif

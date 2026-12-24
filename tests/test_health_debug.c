@@ -157,6 +157,10 @@ static void test_each_kind_persists(void)
         else if (!strcmp(k->name, "food-poisoning")) ok = h->food_poison > 0.9f && h->gut_upset == 0.0f; /* latent */
         else if (!strcmp(k->name, "liver-tear"))
             ok = h->organ[ORG_LIVER] < 0.6f && h->part[BP_ABDOMEN].internal > 10.0f;
+        else if (!strcmp(k->name, "hyperkalemia")) ok = h->potassium > 6.0f;
+        /* The trigger starts it rather than finishing it: hot and already
+         * short of water, still sweating hard. The glands fail later. */
+        else if (!strcmp(k->name, "heat-stroke")) ok = h->temp > 40.0f && h->water < WATER_NORMAL * 0.96f;
         else ok = 0; /* an entry was added without teaching this test about it */
         CHECK(ok);
         mem_free(h);
