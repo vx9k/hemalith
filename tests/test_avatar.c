@@ -234,6 +234,7 @@ static void test_avatar_clothes(void)
             if (avatar_box_bone(i) == toe_bone && e[i].tint != 0) toe_shoe = i;
         }
         CHECK(shoe >= 0 && bare >= 0 && toe_shoe >= 0);
+        if (shoe < 0 || bare < 0 || toe_shoe < 0) continue; /* CHECK goes on after a failure */
         CHECK(e[shoe].scale[0] > e[bare].scale[0] && e[toe_shoe].scale[1] > 0.03f);
         const int sleeve = side_box(SK_SHOULDER_R, SK_SHOULDER_L, s, 0);
         const int upper = next_box(sleeve, s ? SK_SHOULDER_L : SK_SHOULDER_R);
