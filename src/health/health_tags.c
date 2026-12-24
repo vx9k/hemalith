@@ -9,7 +9,7 @@
 #include "health.h"
 #include "tagged.h"
 
-_Static_assert(sizeof(health) == 31008, "a field changed in health: update HEALTH_F (health_tags.c)");
+_Static_assert(sizeof(health) == 31048, "a field changed in health: update HEALTH_F (health_tags.c)");
 _Static_assert(sizeof(body_part) == 80, "a field changed in body_part: update PART_F");
 _Static_assert(sizeof(wound) == 40, "a field changed in wound: update WOUND_F");
 _Static_assert(sizeof(defib_state) == 48, "a field changed in defib_state: update DEFIB_F");
@@ -20,6 +20,7 @@ _Static_assert(sizeof(health_baseline) == 68, "a field changed in health_baselin
 _Static_assert(sizeof(circ) == 1992, "a field changed in circ (circulation.h): update CIRC_F");
 _Static_assert(sizeof(conduction) == 176, "a field changed in conduction (conduction.h): update COND_F");
 _Static_assert(sizeof(autonomic) == 2976, "a field changed in autonomic (autonomic.h): update ANS_F");
+_Static_assert(sizeof(brain) == 40, "a field changed in brain (brain.h): update BRAIN_F");
 
 static const tag_field PART_F[] = {
     TAG_F32(body_part, integrity),
@@ -237,8 +238,14 @@ static const tag_field ANS_F[] = {
 };
 static const tag_table ANS = TAG_TABLE(ANS_F);
 
+static const tag_field BRAIN_F[] = {
+    TAG_F32R(brain, ok, 0.0, 1.0),
+};
+static const tag_table BRAIN = TAG_TABLE(BRAIN_F);
+
 static const tag_field HEALTH_F[] = {
     TAG_SUB(health, part, body_part, PART),
+    TAG_SUB(health, mind, brain, BRAIN),
     TAG_F32(health, organ),
     TAG_SUB(health, wounds, wound, WOUND),
     TAG_I32R(health, wound_count, 0, HEALTH_MAX_WOUNDS),

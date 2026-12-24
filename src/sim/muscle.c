@@ -475,9 +475,15 @@ void muscle_step(muscles *ms, ragdoll *r, const muscle_cmd *c, double dt)
         fp[m] = peak * muscle_fpe(l);
         for (int k = 0; k < t->links; k++) passive[t->link[k]] += arm[m][k] * fp[m];
         /* What it can be driven to: the drive, its own strength and the
-         * motor units not fatigued; never below the tone it has. */
-        hi[m] = fmax(0.0, fmin(1.0, (double)c->drive * (double)c->strength[m] * (1.0 - (double)ms->mf[m])));
-        lo[m] = fmin((double)c->tone * (double)c->strength[m], hi[m]);
+         * motor units not fatigued; never below the tone it has. What the
+         * descending tracts hold it at does not go through the voluntary
+         * drive, so a body past deciding anything can still be stiff; a
+         * dead or severed nerve still stops it, and so does fatigue. */
+        const double able = (double)c->strength[m] * (1.0 - (double)ms->mf[m]);
+        const double urge = fmax(0.0, fmin(1.0, (double)c->urge[m] * able));
+        hi[m] = fmax(0.0, fmin(1.0, (double)c->drive * able));
+        hi[m] = fmax(hi[m], urge);
+        lo[m] = fmin(fmax((double)c->tone * (double)c->strength[m], urge), hi[m]);
         hi[m] = fmax(hi[m], lo[m]);
     }
 

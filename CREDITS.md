@@ -638,6 +638,24 @@ now the data itself.
   <https://doi.org/10.1152/jappl.2000.89.1.81>. Skeletal muscle as 38% of
   an adult man's mass, which the muscles' masses share.
   `src/sim/muscle.c`.
+- J. Hume Adams, David Doyle, Ian Ford, T. Anthony Gennarelli, David I.
+  Graham and D. R. McLellan, "Diffuse axonal injury in head injury:
+  definition, diagnosis and grading", *Histopathology* 15(1):49–59, 1989.
+  <https://doi.org/10.1111/j.1365-2559.1989.tb03040.x>. Shearing marks the
+  cortex and the white matter under it first and reaches the brainstem
+  only in the severest grade: the depth each motor centre is damaged at.
+  `src/health/brain.c`, `tests/test_brain.c`.
+- Horace W. Magoun and Ruth Rhines, "An inhibitory mechanism in the bulbar
+  reticular formation", *Journal of Neurophysiology* 9(3):165–171, 1946.
+  <https://doi.org/10.1152/jn.1946.9.3.165>. The medullary reticular
+  formation damps extensor tone only while the cortex drives it, which is
+  why losing the cortex releases the extensors. `src/health/brain.c`,
+  `tests/test_brain.c`.
+- John B. Brierley and David I. Graham, "Hypoxia and vascular disorders of
+  the central nervous system", in *Greenfield's Neuropathology*, 4th ed.,
+  Edward Arnold, 1984. The selective vulnerability of the brain to a lack
+  of oxygen, cortex first and brainstem last: how fast each motor centre
+  dies when its delivery fails. `src/health/brain.c`, `tests/test_brain.c`.
 - Ting Xia and Laura A. Frey Law, "A theoretical approach for modeling
   peripheral muscle fatigue and recovery", *Journal of Biomechanics*
   41(14):3046–3052, 2008. <https://doi.org/10.1016/j.jbiomech.2008.07.013>.

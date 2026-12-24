@@ -49,6 +49,7 @@
 
 #include "aorta.h"
 #include "autonomic.h"
+#include "brain.h"
 #include "circulation.h"
 #include "conduction.h"
 #include "ecg12.h"
@@ -576,6 +577,10 @@ typedef struct health {
     circ cv;
     conduction cond;
     autonomic ans;
+    /* The motor centres and the tracts that descend from them (brain.c).
+     * What survives in here decides what the muscles are held at when the
+     * body is past deciding anything itself. */
+    brain mind;
     double atria_prev; /* s, the atria's activation before cond.t_atria */
 } health;
 
@@ -691,6 +696,15 @@ float health_spinal_strength(const health *h, int part);
 
 /* "C5", "T4", ... for a level, or NULL for SPINE_NONE. */
 const char *health_spine_name(int level);
+
+/* The motor centres, to work out what reaches the muscles (motor.h) and
+ * for the debug readout. */
+const brain *health_brain(const health *h);
+
+/* What the tracts are carrying, after the gating between the centres and
+ * after a cord injury has taken its cut: the drive that actually reaches
+ * the body. */
+void health_tracts(const health *h, brain_tracts *t);
 
 /* Commotio cordis: an object hitting the chest at speed m/s, hardness 0
  * (soft) to 1 (wood, stone), can stop a beating heart in VF if it lands
@@ -843,7 +857,7 @@ typedef struct {
 } health_debug_kind;
 
 extern const health_debug_kind HEALTH_DEBUG_KINDS[];
-#define HEALTH_DEBUG_COUNT 65
+#define HEALTH_DEBUG_COUNT 69
 
 /* The debug menu's targets: the seven body parts, then the six organs,
  * then the whole body. Each entry is listed under every target it fits:

@@ -141,6 +141,10 @@ static void test_each_kind_persists(void)
         else if (!strcmp(k->name, "spine")) ok = h->spine_level == SPINE_C5 && h->spine_complete;
         else if (!strcmp(k->name, "spine-t")) ok = h->spine_level == SPINE_T4 && h->spine_complete;
         else if (!strcmp(k->name, "spine-l")) ok = h->spine_level == SPINE_L2 && h->spine_complete;
+        else if (!strcmp(k->name, "cortex")) ok = brain_depth(health_brain(h)) == 1;
+        else if (!strcmp(k->name, "midbrain")) ok = brain_depth(health_brain(h)) == 2;
+        else if (!strcmp(k->name, "pons")) ok = brain_depth(health_brain(h)) == 4;
+        else if (!strcmp(k->name, "medulla")) ok = brain_depth(health_brain(h)) == 5;
         else ok = 0; /* an entry was added without teaching this test about it */
         CHECK(ok);
         mem_free(h);

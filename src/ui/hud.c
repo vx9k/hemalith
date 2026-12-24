@@ -348,6 +348,11 @@ static void alerts_needs(const health *h, alert_list *l)
     if (h->bac >= 0.5f)
         add_alert(l, KEY, h->bac > 2.5f ? 3 : (h->bac > 1.2f ? 2 : 1), "Drunk %.1f g/L", (double)h->bac);
     if (health_impaired(h)) add_alert(l, KEY, 2, "Confused");
+    /* What the limbs are doing when the brain can no longer tell them
+     * (brain.c). It is the one sign of a lesion's level you can see from
+     * outside, so it is worth a line of its own. */
+    const char *const posturing = brain_posture_name(health_brain(h));
+    if (strcmp(posturing, "normal") != 0) add_alert(l, KEY, 3, "Posturing: %s", posturing);
 }
 #undef KEY
 
