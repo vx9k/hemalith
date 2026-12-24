@@ -496,6 +496,8 @@ typedef struct health {
 
     /* Nervous system. */
     float brain_o2;                   /* 0..1 of normal cerebral oxygen delivery */
+    float brain_ref; /* slow reference of brain_o2: what the brain has been getting lately */
+    float woke_s; /* s since consciousness came back, for the haze of surfacing */
     float ich;                        /* mL intracranial blood */
     float ich_rate;                   /* mL/min */
     float icp;                        /* mmHg */

@@ -206,6 +206,66 @@ static void test_faint_env(void)
     tw_free(&t);
 }
 
+/* Getting up is not a timer: a body still losing ground stays where it
+ * fell (#125). Bleeding hard from four arteries, it used to count its
+ * 25 s down, stand regardless of its blood volume, drop its pressure to
+ * nothing as the column came back, collapse, and cycle until it died. */
+static void hurt_by_name(health *h, const char *name, int part)
+{
+    const int k = health_debug_find(name);
+    CHECK(k >= 0);
+    if (k >= 0) health_injure(h, k, part);
+}
+
+static void test_down_until_perfused(void)
+{
+    health *h = new_body(1337);
+    health_env e = calm_env();
+    hurt_by_name(h, "artery", BP_LLEG);
+    hurt_by_name(h, "artery", BP_RLEG);
+    hurt_by_name(h, "artery", BP_LARM);
+    hurt_by_name(h, "artery", BP_RARM);
+    hurt_by_name(h, "bleed", BP_CHEST);
+    hurt_by_name(h, "bleed", BP_ABDOMEN);
+
+    int flips = 0, was = health_awake(h), stood_bled = 0, went_down = 0;
+    for (int i = 0; i < 200 * 60 && !h->dead; i++) {
+        const float was_down = h->down;
+        health_step(h, &e, 1.0 / 60.0);
+        const int awake = health_awake(h);
+        if (awake != was) flips++;
+        was = awake;
+        if (h->down > 0.0f) went_down = 1;
+        /* It finished getting up while still far short of its blood. */
+        if (went_down && was_down > 0.0f && h->down == 0.0f && h->blood < 4.5f) stood_bled++;
+    }
+    CHECK(went_down);
+    CHECK(stood_bled == 0); /* it never gets back on its feet while bleeding out */
+    /* Still down (or dead) at the end: it never rose again at all. A body
+     * bleeding out does drift in and out of consciousness where it lies,
+     * so awake alone is not the test. */
+    CHECK(h->dead || h->down > 0.0f);
+    (void)flips;
+    mem_free(h);
+
+    /* A body knocked out but otherwise sound still gets up, and in about
+     * the time it always did. */
+    health *c = new_body(1337);
+    health_env ce = calm_env();
+    hurt_by_name(c, "concussion", BP_HEAD);
+    int up_at = -1;
+    for (int i = 0; i < 300 * 60 && !c->dead; i++) {
+        const float was_down = c->down;
+        health_step(c, &ce, 1.0 / 60.0);
+        if (was_down > 0.0f && c->down == 0.0f) {
+            up_at = i / 60;
+            break;
+        }
+    }
+    CHECK(up_at > 0 && up_at < 180); /* slower than a clear head, but it does get up */
+    mem_free(c);
+}
+
 void test_faint_all(void)
 {
     test_faint_standing();
@@ -217,4 +277,5 @@ void test_faint_all(void)
     test_faint_once();
     test_faint_replay();
     test_faint_env();
+    test_down_until_perfused();
 }
