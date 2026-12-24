@@ -396,6 +396,7 @@ void health_init(health *h, uint32_t seed)
     h->brain_o2 = 1.0f;
     h->brain_ref = 1.0f;
     h->woke_s = DOWN_S;
+    brain_init(&h->mind);
     h->icp = 10.0f;
     h->conscious = CONS_ALERT;
     h->level = 1.0f;
@@ -561,6 +562,9 @@ static void head_injury(health *h, float s)
         h->organ[ORG_BRAIN] = maxf(0.0f, h->organ[ORG_BRAIN] - (s - 1.0f) * 2.5f);
         h->ich_rate += 40.0f * (s - 1.0f);
     }
+    /* The same blow shears the motor centres, the cortex first and the
+     * brainstem only when it is hard enough to reach that deep. */
+    brain_trauma(&h->mind, s);
 }
 
 /* A rib's end that tore the lung: about one tear in five leaves a flap
@@ -804,6 +808,24 @@ const char *health_spine_name(int level)
         "T8", "T9", "T10", "T11", "T12", "L1", "L2", "L3", "L4", "L5", "S1", "S2", "S3", "S4", "S5",
     };
     return level > SPINE_NONE && level < SPINE_COUNT ? NAMES[level] : NULL;
+}
+
+const brain *health_brain(const health *h) { return &h->mind; }
+
+void health_tracts(const health *h, brain_tracts *t)
+{
+    brain_drive(&h->mind, t);
+    /* Whatever the brain sends, the cord has to carry it. A complete
+     * lesion stops every tract below it alike: that is why a cord injury
+     * leaves a limb slack rather than posturing. The arms take the arm's
+     * myotomes and the legs the leg's, as the voluntary drive does. */
+    const float arms = health_spinal_strength(h, BP_RARM), legs = health_spinal_strength(h, BP_RLEG);
+    const float through = minf(arms, legs);
+    for (int s = 0; s < BR_SIDES; s++) {
+        t->cortico[s] *= through;
+        t->rubro[s] *= arms;
+        t->extensor[s] *= through;
+    }
 }
 
 void health_spinal_injure(health *h, int level, int complete)
@@ -4025,6 +4047,10 @@ static void step_brain(health *h, float cao2_rel, float dehyd, double dt)
      * is long enough to see a trend through the beat-to-beat wobble and
      * short enough to follow a real recovery. */
     h->brain_ref = lag(h->brain_ref, h->brain_o2, dt, 20.0);
+    /* The motor centres take what the oxygen and the pressure in the
+     * skull do to them, each at its own pace (brain.c). */
+    const brain_input bin = {.o2 = h->brain_o2, .icp = h->icp};
+    brain_step(&h->mind, &bin, dt);
     /* Starved neurons die at the pace of their metabolism, which falls with
      * temperature by a Q10 of about 2.3 (McCullough 1999, CREDITS.md):
      * five minutes without oxygen at 37 °C, about a quarter of an hour
@@ -4071,6 +4097,11 @@ static void step_brain(health *h, float cao2_rel, float dehyd, double dt)
      * head or a stopped heart switches it off at once. */
     h->level = fclamp(lag(h->level, want, dt, want < h->level ? 1.0 : 4.0), 0.0f, 1.0f);
     if (h->concussion > 0.0f) h->level = 0.0f;
+    /* Being awake is the cortex's doing, so a body that has lost it
+     * cannot be: that is why a posturing body never answers. Half a
+     * hemisphere is enough to be in the world, which is why a stroke
+     * down one side leaves the mind there (brain.c). */
+    h->level = minf(h->level, maxf(h->mind.ok[BR_CORTEX][0], h->mind.ok[BR_CORTEX][1]));
     int cons = health_cons_of(h->level);
     /* A drowsy mind drifts off for a second or three now and then (micro-
      * sleeps, absence-like lapses), more often the deeper it is, and
@@ -4948,6 +4979,10 @@ const health_debug_kind HEALTH_DEBUG_KINDS[HEALTH_DEBUG_COUNT] = {
     {"spine", "Spinal cord injury (C5)", HDBG_SYSTEMIC, BP_HEAD, -1},
     {"spine-t", "Spinal cord injury (T4)", HDBG_SYSTEMIC, BP_HEAD, -1},
     {"spine-l", "Spinal cord injury (L2)", HDBG_SYSTEMIC, BP_HEAD, -1},
+    {"cortex", "Brain: cortex destroyed", HDBG_SYSTEMIC, BP_HEAD, ORG_BRAIN},
+    {"midbrain", "Brain: lesion below the midbrain", HDBG_SYSTEMIC, BP_HEAD, ORG_BRAIN},
+    {"pons", "Brain: lesion below the pons", HDBG_SYSTEMIC, BP_HEAD, ORG_BRAIN},
+    {"medulla", "Brain: the brainstem destroyed", HDBG_SYSTEMIC, BP_HEAD, ORG_BRAIN},
 };
 
 int health_debug_find(const char *name)
@@ -5122,6 +5157,20 @@ void health_injure(health *h, int kind, int part)
     case 62: health_spinal_injure(h, SPINE_C5, 1); break; /* spine */
     case 63: health_spinal_injure(h, SPINE_T4, 1); break; /* spine-t */
     case 64: health_spinal_injure(h, SPINE_L2, 1); break; /* spine-l */
+    /* A lesion takes everything above it with it, and leaves the centres
+     * below intact and driving: that is the whole point of the level.
+     * Nothing here says what the limbs then do. */
+    case 65: /* cortex */
+    case 66: /* midbrain */
+    case 67: /* pons */
+    case 68: /* medulla */
+    {
+        /* The lowest centre each lesion reaches. */
+        static const int LOWEST[] = {BR_CORTEX, BR_RED, BR_PONTINE, BR_MEDULLARY};
+        for (int c = 0; c <= LOWEST[kind - 65]; c++) brain_injure(&h->mind, c, -1, 1.0f);
+        health_log(h, "Debug: brain lesion");
+        break;
+    }
     default: break;
     }
 }
@@ -5719,6 +5768,18 @@ static const wire_field HEALTH_FIELDS[] = {
     H(log_age[2]),
     H(log_age[3]),
     H(log_age[4]),
+    /* The motor centres, last so the fields before them keep their
+     * places in the message. */
+    H(mind.ok[0][0]),
+    H(mind.ok[0][1]),
+    H(mind.ok[1][0]),
+    H(mind.ok[1][1]),
+    H(mind.ok[2][0]),
+    H(mind.ok[2][1]),
+    H(mind.ok[3][0]),
+    H(mind.ok[3][1]),
+    H(mind.ok[4][0]),
+    H(mind.ok[4][1]),
 };
 #undef H
 #undef HD

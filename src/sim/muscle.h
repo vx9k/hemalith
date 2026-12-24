@@ -102,6 +102,11 @@ typedef struct {
     float tone;                /* 0..1 resting activation */
     const double *aim;         /* rad, the angle to hold at every ragdoll link; NULL holds nothing */
     float strength[MU_COUNT];  /* 0..1 each muscle can still be driven: palsy, injury; muscle_cmd_init sets 1 */
+    /* 0..1 each muscle is pulled whatever the voluntary drive: what the
+     * brainstem's tracts hold it at when the body is past deciding
+     * (motor.h). It raises the muscle's floor, so it survives a drive of
+     * zero, which is how a body out cold can still be stiff. */
+    float urge[MU_COUNT];
 } muscle_cmd;
 
 void muscle_cmd_init(muscle_cmd *c);

@@ -1,5 +1,7 @@
 #include "limp.h"
 
+#include "motor.h"
+
 #include <math.h>
 #include <string.h>
 
@@ -173,6 +175,44 @@ static void slack(ragdoll *r)
     memset(r->tau, 0, sizeof r->tau);
 }
 
+/* What the brainstem is still sending the muscles (brain.c, motor.c).
+ * A body past deciding anything is usually slack, but one that has lost
+ * the cortex damping its brainstem is held by the tracts that are left,
+ * and postures where it lies. */
+static void tracts(const health *h, motor_tracts *mt)
+{
+    brain_tracts bt = {0};
+    health_tracts(h, &bt);
+    for (int s = 0; s < MOTOR_SIDES; s++) {
+        mt->cortico[s] = bt.cortico[s];
+        mt->rubro[s] = bt.rubro[s];
+        mt->extensor[s] = bt.extensor[s];
+        mt->inhibit[s] = bt.inhibit[s];
+    }
+}
+
+/* Holds a limp body at whatever its brainstem asks of it. Returns 0 if
+ * nothing is asked, and the caller lets the ragdoll go slack instead. */
+static int stiffen(limp *l, const health *h)
+{
+    motor_tracts mt = {0};
+    tracts(h, &mt);
+    if (!motor_posturing(&mt)) return 0;
+    ragdoll *r = l->rd;
+    muscle_cmd *c = l->cmd;
+    r->pin_k = r->pin_kr = 0.0;
+    memset(r->kp, 0, sizeof r->kp);
+    memset(r->kd, 0, sizeof r->kd);
+    /* No voluntary drive and no pose to hold: only the tracts are left,
+     * and muscle_step puts what they pull into the joints. */
+    c->drive = 0.0f;
+    c->tone = 0.0f;
+    c->aim = NULL;
+    motor_drive(r, &mt, c);
+    muscle_step(l->mu, r, c, PHYS_DT);
+    return 1;
+}
+
 /* The muscles for this step of an awake reacting body: they hold the
  * posture's pose, its pelvis on the player. */
 static void drive(limp *l, const player *p)
@@ -241,7 +281,7 @@ int limp_step(limp *l, player *p, health *h, const world *w)
         for (int k = 0; k < 3; k++) r->push[bone_of(l->push_part)][k] = (double)l->push[k] / PHYS_DT;
         memset(l->push, 0, sizeof l->push);
     }
-    slack(r);
+    if (!stiffen(l, h)) slack(r);
     ragdoll_step(r, w, PHYS_DT);
 
     /* Each part hurt by its hardest-struck bone: the speed it hit a

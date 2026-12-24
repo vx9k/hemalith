@@ -173,5 +173,6 @@ void test_valves_all(void);
 void test_rising_all(void);
 void test_shiver_all(void);
 void test_spinal_all(void);
+void test_brain_all(void);
 
 #endif

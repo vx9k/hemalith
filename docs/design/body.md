@@ -263,6 +263,32 @@ joins the postures:
   and collision stay as they are; the mass (60–90 kg, drawn per body
   with the rest of its constitution) scales every segment's mass and
   inertia.
+- **Posturing is not a pose.** The motor centres (`src/health/brain.c`)
+  are units with their own health: the motor cortex, the red nucleus,
+  the vestibular nuclei and the pontine and medullary reticular
+  formations, each on both sides. What survives decides what the tracts
+  carry, and `src/sim/motor.c` turns that into an involuntary pull on
+  each muscle, which holds whatever the voluntary drive is. Nothing
+  anywhere names a posture: with the cortex gone, the medullary
+  formation loses the drive that made it damp extensor tone, so the
+  extensors run unopposed while the red nucleus still bends the arms,
+  and the arms come up while the legs push out; with the red nucleus
+  gone too, the arms extend with them; below the vestibular nuclei
+  nothing drives anything and the body is slack. Which muscles bend a
+  joint and which straighten it is read off the skeleton rather than
+  listed: extension brings the part below a joint into line with the
+  part above, which reads the ankle right (a pointed foot carries on
+  the line of the shin) for the same reason it reads the knee right,
+  and leaves a forearm turning over as neither.
+- **The order the centres fail in is anatomy.** Oxygen runs out in the
+  cortex first and the brainstem last, so a brain starved slowly
+  postures on its way down: decorticate by about four minutes without
+  any flow, decerebrate by seven, slack past a quarter of an hour.
+  Pressure in the skull squeezes from the top down, reaching the
+  midbrain before the pons. A blow reaches the cortex easily and the
+  brainstem only when it is hard enough to shear that deep. The `--hurt`
+  entries `cortex`, `midbrain`, `pons` and `medulla` set a level
+  directly, and the HUD names what the limbs are doing.
 - **The posture tables of §1.3 are the tracking controller's target**.
   #132's motor pathways drive the muscles toward them while the player
   is in control, and the involuntary drive takes over when control is
@@ -294,7 +320,8 @@ next (as #122's slices are).
 | H1 | #123 | Handling another body, on the R2 ragdoll: dragging by one or both wrists or ankles, the rescue drag under the armpits, carrying over the shoulders, and rolling it into the recovery position (replaces P4b). It costs the rescuer effort (watts, heart rate, fatigue), can hurt the body moved (scrapes, head bumps, wrenched joints, a spine injury made worse), and depends on the ground and the load; synced in multiplayer |
 | R3 | #132 | Hill-type muscles, activation, fatigue and energy; voluntary tracking of the postures and gait at today's responsiveness |
 | R4 | #132 | Moving with an impaired body (#132 §3.6) |
-| R5+ | #132 | Motor pathways and emergent posturing, seizures, toxic and metabolic states, feedback, dying and death, sounds: #132 §13 slices 4–9 |
+| R5 | #132 | The motor centres and the descending drive: decorticate, decerebrate and flaccid emerging from where the brain is hurt (`src/health/brain.c`, `src/sim/motor.c`) |
+| R6+ | #132 | Spinal reflexes, herniation over time and Cushing's response, seizures, toxic and metabolic states, feedback, dying and death, sounds: the rest of #132 §13 slices 4–9 |
 
 The F5 camera (#132 slice 1) is already in.
 
