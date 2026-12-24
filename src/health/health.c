@@ -2292,7 +2292,9 @@ static void step_wounds(health *h, const health_env *e, float gh, float dehyd)
                           (w->bandage ? 1.2f : 1.0f) * wound_heal_rate(w);
         if (w->closure >= 1.0f) { h->wounds[i--] = h->wounds[--h->wound_count]; }
     }
-    float sepsis_t = fclamp((max_inf - 0.45f) / 0.4f, 0.0f, 1.0f);
+    /* A kidney full of infection seeds the blood as readily as a wound
+     * does, and more quietly: there is nothing to look at. */
+    float sepsis_t = fclamp(maxf((max_inf - 0.45f) / 0.4f, (h->pyelo - 0.4f) / 0.4f), 0.0f, 1.0f);
     h->sepsis = fclamp(h->sepsis + (sepsis_t - h->sepsis) * minf(1.0f, 0.1f * gh), 0.0f, 1.0f);
 }
 
@@ -2580,6 +2582,62 @@ static void step_burns(health *h, float gh)
  * potassium (what gets past the cells' buffering, ~6 mmol per kg, into
  * ~15 L of extracellular fluid) makes the heart irritable. Working kidneys
  * clear both. */
+/* Stones and infection in the kidney.
+ *
+ * A stone caught in the ureter gives renal colic: waves of pain as bad
+ * as anything a body produces, a few minutes apart, from a thing that
+ * does no lasting harm as long as it moves. While it sits there that
+ * kidney is blocked and does no work. Water pushes it along, which is
+ * why drinking is the whole of the treatment for a small one.
+ *
+ * Infection that has risen into a kidney is the other way about: it
+ * barely hurts at first, burns the kidney away while it lasts, and
+ * seeds the blood. Antibiotics are what stop it. */
+/* How hard the colic is biting just now, 0..1: it comes in waves two or
+ * three minutes apart, and that pattern is how renal colic is told from
+ * everything else that hurts in a flank. */
+static float colic(const health *h)
+{
+    if (h->stone <= 0.0f) return 0.0f;
+    const float w = h->stone_wave < 80.0f ? h->stone_wave / 80.0f : (160.0f - h->stone_wave) / 80.0f;
+    return (0.35f + 0.65f * w) * ramp(h->stone, 0.0f, 0.15f);
+}
+
+/* Of the kidneys' work that is actually being done: a stone sitting in a
+ * ureter blocks that side without harming it, so the pair do half the
+ * work until it passes and all of it again afterwards. */
+static float kidney_working(const health *h)
+{
+    return h->organ[ORG_KIDNEYS] * (1.0f - 0.5f * ramp(h->stone, 0.1f, 0.5f));
+}
+
+static void step_kidney(health *h, float gh, float fdt, float dehyd)
+{
+    if (h->stone > 0.0f) {
+        /* It moves down with the water passing it, and a dry body makes
+         * too little to shift it at all. */
+        const float flow = fclamp(1.4f - 6.0f * dehyd, 0.15f, 1.4f);
+        h->stone = maxf(0.0f, h->stone - 0.09f * gh * flow);
+        h->stone_wave += fdt;
+        if (h->stone_wave >= 160.0f) h->stone_wave = 0.0f;
+        if (h->stone <= 0.0f) {
+            h->stone_wave = 0.0f;
+            health_log(h, "The stone passes");
+        }
+    }
+    if (h->pyelo > 0.0f) {
+        const float abx = h->antibiotic > 0.0f ? 1.2f : 0.0f;
+        /* The body's own defence is slower than the infection unless the
+         * antibiotics help it. */
+        const float immune = 0.1f * (1.0f - fclamp(dehyd * 4.0f, 0.0f, 0.5f));
+        h->pyelo = fclamp(h->pyelo + (0.35f * h->pyelo * (1.0f - h->pyelo) - (immune + abx) * h->pyelo) * gh, 0.0f,
+                          1.0f);
+        /* It eats the kidney while it is there, and the kidney does not
+         * all come back. */
+        h->organ[ORG_KIDNEYS] = maxf(0.0f, h->organ[ORG_KIDNEYS] - 0.05f * h->pyelo * gh);
+    }
+}
+
 static void step_crush(health *h, float gh, float dehyd)
 {
     for (int i = 0; i < BP_COUNT; i++) {
@@ -2665,6 +2723,8 @@ static void step_parts(health *h, const health_env *e, double dt, float gh, int 
             pn += (bp->frost == FROST_DEEP ? 6.0f : 3.0f) * (1.0f - bp->frost_heal);
         if (bp->crush_load > 0.0f) pn += 3.0f + 4.0f * bp->crush;
         else pn += 5.0f * bp->crush;
+        /* The flank: a stone on its way down, and an infected kidney. */
+        if (i == BP_ABDOMEN) pn += 9.0f * colic(h) + 4.0f * h->pyelo;
         bp->pain_spike = maxf(0.0f, bp->pain_spike * (float)exp(-dt / 20.0));
         bp->pain = pn + bp->pain_spike;
     }
@@ -3536,7 +3596,12 @@ static void step_drugs(health *h, float fdt, float gh, int awake, int lying)
 {
     float a = h->opioid_gut * (1.0f - expf(-gh / OPI_ABS_H));
     h->opioid_gut -= a;
+    /* The liver turns morphine into a metabolite that is stronger than
+     * the drug and is cleared by the kidneys rather than the liver, so a
+     * body whose kidneys have failed goes on being dosed by its own last
+     * dose: the ordinary way a careful amount becomes an overdose. */
     float half = OPI_HALF_H / maxf(h->organ[ORG_LIVER], 0.2f);
+    half *= 0.5f + 0.5f / maxf(h->organ[ORG_KIDNEYS], 0.15f);
     h->opioid = (h->opioid + a) * expf(-gh * 0.6931472f / half);
     h->naloxone = maxf(0.0f, h->naloxone - gh);
     /* Food in the stomach slows alcohol on its way to the gut. */
@@ -4162,6 +4227,9 @@ static void organ_stress(health *h, float dehyd, float fdt)
 {
     if (h->map < 60.0f) h->organ[ORG_KIDNEYS] -= (60.0f - h->map) / 60.0f * fdt / 1800.0f;
     if (dehyd > 0.08f) h->organ[ORG_KIDNEYS] -= (dehyd - 0.08f) * fdt / 600.0f;
+    /* Heat stroke: above about 40 C the tubules cook, which is why heat
+     * stroke and kidney failure arrive together. */
+    if (h->temp > 40.0f) h->organ[ORG_KIDNEYS] -= (h->temp - 40.0f) * fdt / 240.0f;
     if (h->sepsis > 0.5f) {
         h->organ[ORG_KIDNEYS] -= (h->sepsis - 0.5f) * fdt / 900.0f;
         h->organ[ORG_LIVER] -= (h->sepsis - 0.5f) * fdt / 1500.0f;
@@ -4276,7 +4344,7 @@ static void step_chem(health *h, double dt, float fdt, float carb, float digest,
         .fed = digest / rest,
         .lactate = h->lactate,
         .liver = h->organ[ORG_LIVER],
-        .kidneys = h->organ[ORG_KIDNEYS],
+        .kidneys = kidney_working(h),
         .map = map,
         .dehydration = dehyd,
         .muscle = fclamp(h->base.mass / 75.0f * (1.0f - lost / (float)BP_COUNT), 0.1f, 2.0f),
@@ -4416,6 +4484,7 @@ void health_step(health *h, const health_env *e, double dt)
     step_drugs(h, fdt, gh, awake, e->posture.given ? e->posture.lying : HEALTH_UPRIGHT);
     step_burns(h, gh);
     step_crush(h, gh, dehyd);
+    step_kidney(h, gh, fdt, dehyd);
     step_spine(h, gh);
 
     /* ---- circulation: the nerves, then the heart's timing, then the blood
@@ -5031,6 +5100,8 @@ const health_debug_kind HEALTH_DEBUG_KINDS[HEALTH_DEBUG_COUNT] = {
     {"dehydrate", "Badly short of water", HDBG_SYSTEMIC, BP_ABDOMEN, ORG_KIDNEYS},
     {"low-sugar", "Too much insulin", HDBG_SYSTEMIC, BP_ABDOMEN, ORG_LIVER},
     {"acidosis", "Lactic acidosis", HDBG_SYSTEMIC, BP_CHEST, ORG_KIDNEYS},
+    {"stone", "Kidney stone (renal colic)", HDBG_SYSTEMIC, BP_ABDOMEN, ORG_KIDNEYS},
+    {"kidney-infection", "Infection risen into a kidney", HDBG_SYSTEMIC, BP_ABDOMEN, ORG_KIDNEYS},
 };
 
 int health_debug_find(const char *name)
@@ -5242,6 +5313,15 @@ void health_injure(health *h, int kind, int part)
     case 72: /* acidosis: acid faster than the liver and kidneys clear it */
         h->lactate = maxf(h->lactate, 12.0f);
         health_log(h, "Debug: lactic acidosis");
+        break;
+    case 73: /* stone: one well up the ureter, with its whole journey to go */
+        h->stone = 1.0f;
+        h->stone_wave = 0.0f;
+        health_log(h, "Debug: a stone in the ureter");
+        break;
+    case 74: /* kidney-infection: enough to take hold */
+        h->pyelo = maxf(h->pyelo, 0.3f);
+        health_log(h, "Debug: infection in a kidney");
         break;
     default: break;
     }
@@ -5849,6 +5929,9 @@ static const wire_field HEALTH_FIELDS[] = {
     H(serum.bilirubin),
     H(serum.clotting),
     H(insulin),
+    H(stone),
+    H(stone_wave),
+    H(pyelo),
     H(mind.ok[0][0]),
     H(mind.ok[0][1]),
     H(mind.ok[1][0]),

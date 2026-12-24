@@ -149,6 +149,8 @@ static void test_each_kind_persists(void)
         else if (!strcmp(k->name, "dehydrate")) ok = h->water < WATER_NORMAL * 0.95f;
         else if (!strcmp(k->name, "low-sugar")) ok = h->insulin > 0.5f && h->glycogen > 100.0f;
         else if (!strcmp(k->name, "acidosis")) ok = h->lactate > 10.0f; /* the liver is already clearing it */
+        else if (!strcmp(k->name, "stone")) ok = h->stone > 0.9f && h->part[BP_ABDOMEN].pain > 2.0f;
+        else if (!strcmp(k->name, "kidney-infection")) ok = h->pyelo > 0.25f;
         else ok = 0; /* an entry was added without teaching this test about it */
         CHECK(ok);
         mem_free(h);

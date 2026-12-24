@@ -361,6 +361,10 @@ static void alerts_needs(const health *h, alert_list *l)
     if (h->serum.urine < 15.0f) add_alert(l, KEY, h->serum.urine < 5.0f ? 2 : 1, "Passing almost no water");
     if (h->serum.creatinine > 200.0f) add_alert(l, KEY, h->serum.creatinine > 400.0f ? 3 : 2, "Kidneys failing");
     if (h->serum.bilirubin > 40.0f) add_alert(l, KEY, 2, "Jaundiced");
+    /* Colic comes in waves, so the line says so rather than reporting a
+     * number that would be different a minute later. */
+    if (h->stone > 0.0f) add_alert(l, KEY, 3, "Waves of pain in the flank, and blood in the water");
+    if (h->pyelo > 0.25f) add_alert(l, KEY, h->pyelo > 0.6f ? 3 : 2, "Kidney infection");
     if (h->serum.clotting < 0.4f) add_alert(l, KEY, 2, "Blood slow to clot");
     /* What the limbs are doing when the brain can no longer tell them
      * (brain.c). It is the one sign of a lesion's level you can see from

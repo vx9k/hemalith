@@ -663,6 +663,35 @@ round away (the body's water has the same trouble with a step's sweat).
   they run down over hours: a liver that fails now bleeds badly later,
   and yellows before it bleeds.
 
+### The kidneys
+
+Most of what hurts a kidney was already here: shock, dehydration,
+sepsis, burns, and the myoglobin a crushed limb releases. What stage 5
+adds is the rest of the picture.
+
+- **A stone** gives renal colic: waves of pain two or three minutes
+  apart, as bad as anything a body produces, from a thing that does no
+  lasting harm as long as it moves. The waves are the point — that
+  pattern is how colic is told from everything else that hurts in a
+  flank. While it sits there that one kidney is blocked, so the pair do
+  half the work, but blocking is not harm: the organ is untouched and
+  everything returns when it passes. Water pushes it along, which is why
+  drinking is the whole of the treatment for a small one and a dry body
+  cannot shift it at all.
+- **Infection risen into a kidney** is the other way about. It barely
+  hurts at first, burns the kidney away while it lasts, and seeds the
+  blood: it drives sepsis as readily as an infected wound does, and more
+  quietly, because there is nothing to look at. Antibiotics turn it
+  round, and the kidney does not all come back.
+- **Heat stroke** takes the tubules above about 40 °C, which is why heat
+  stroke and kidney failure arrive together.
+- **Morphine outlives its own half-life** in a body whose kidneys have
+  failed. The liver turns it into a metabolite stronger than the drug
+  itself, and that metabolite is the kidneys' to clear, so the body goes
+  on being dosed by its last dose. It is the ordinary way a careful
+  amount becomes an overdose, and it is the first place the organs'
+  clearance reaches back into something the player did.
+
 The `--hurt` entries `starve`, `dehydrate`, `low-sugar` and `acidosis`
 each start a process rather than setting its end, so the body walks into
 the state and can be caught on the way. `low-sugar` is an insulin excess
