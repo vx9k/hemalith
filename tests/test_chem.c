@@ -338,15 +338,15 @@ static void test_survival_clock(void)
 
 void test_chem_all(void)
 {
-    test_rest();
-    test_ph();
-    test_lactate_eats_base();
-    test_renal_acidosis();
-    test_sugar();
-    test_clearance();
-    test_urine();
-    test_liver();
-    test_triggers();
-    test_sugar_and_the_brain();
-    test_survival_clock();
+    TEST_PART(test_rest);
+    TEST_PART(test_ph);
+    TEST_PART(test_lactate_eats_base);
+    TEST_PART(test_renal_acidosis);
+    TEST_PART(test_sugar);
+    TEST_PART(test_clearance);
+    TEST_PART(test_urine);
+    TEST_PART(test_liver);
+    TEST_PART(test_triggers);
+    TEST_PART(test_sugar_and_the_brain);
+    TEST_PART(test_survival_clock);
 }

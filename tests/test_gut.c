@@ -147,10 +147,10 @@ static void test_dead_gut_leaks(void)
 
 void test_gut_all(void)
 {
-    test_appendix_bursts();
-    test_peritonitis_to_sepsis();
-    test_obstruction_dries();
-    test_obstruction_strangles();
-    test_food_poisoning();
-    test_dead_gut_leaks();
+    TEST_PART(test_appendix_bursts);
+    TEST_PART(test_peritonitis_to_sepsis);
+    TEST_PART(test_obstruction_dries);
+    TEST_PART(test_obstruction_strangles);
+    TEST_PART(test_food_poisoning);
+    TEST_PART(test_dead_gut_leaks);
 }

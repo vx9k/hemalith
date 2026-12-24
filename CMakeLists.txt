@@ -376,12 +376,15 @@ if(HM_BUILD_TESTS)
   if(CMAKE_CROSSCOMPILING_EMULATOR)
     set(_hm_unit_timeout 600)
   elseif(HM_SANITIZE STREQUAL "thread")
-    # TSan slows the health and physics suites 5 to 15 times, more than
-    # ASan; on GitHub's runners the unit run already takes about 355 s.
-    set(_hm_unit_timeout 900)
+    # The suite costs about 2700 CPU-seconds under TSan against 1400
+    # under ASan, both RelWithDebInfo. GitHub's runners give it four
+    # cores, and at that width the TSan run overran the 900 s it used to
+    # have, so it gets double. The job can spare it: configuring and
+    # building take only about 100 s of the 45 minutes it is allowed.
+    set(_hm_unit_timeout 1800)
   elseif(HM_SANITIZE)
-    # ASan/UBSan slows the suites about three times, and a shared GitHub
-    # runner has taken over six minutes; give it the same room as TSan.
+    # ASan/UBSan costs about half of what TSan does, so 900 s still
+    # leaves this one room to grow.
     set(_hm_unit_timeout 900)
   else()
     set(_hm_unit_timeout 300)

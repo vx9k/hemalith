@@ -145,10 +145,10 @@ static void test_failure_chemistry(void)
 
 void test_kidney_all(void)
 {
-    test_stone_waves();
-    test_stone_passes();
-    test_kidney_infection();
-    test_heat_stroke();
-    test_morphine_lingers();
-    test_failure_chemistry();
+    TEST_PART(test_stone_waves);
+    TEST_PART(test_stone_passes);
+    TEST_PART(test_kidney_infection);
+    TEST_PART(test_heat_stroke);
+    TEST_PART(test_morphine_lingers);
+    TEST_PART(test_failure_chemistry);
 }
