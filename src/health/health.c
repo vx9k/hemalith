@@ -50,6 +50,14 @@
 #define SURGE_NG_S 0.02f     /* ng/mL/s released in a surge: a 30 s fright reaches ~0.5 ng/mL */
 #define DOWN_S 25.0f         /* s a body that came round stays down */
 #define SIT_S 5.0f           /* of which it spends the last sitting up */
+/* How much of its recent cerebral delivery the brain must still be
+ * getting before the body counts toward rising (step_consciousness).
+ * A body holding its own wanders below its own reference only in
+ * passing, by a few per cent at the beat and at worst about a twentieth
+ * where the circulation swings slowly, as a failing heart's does; one
+ * losing ground stays under. So the margin only delays a body that is
+ * steady and stops one that is still going downhill. */
+#define STAND_MARGIN 0.98f
 #define CRISIS_NG_S 0.05f    /* ng/mL/s from a phaeochromocytoma: holds ~11 ng/mL */
 #define FEAR_NG_S 0.006f     /* ng/mL/s at full fear: holds ~1.3 ng/mL, the range of acute terror */
 
@@ -386,6 +394,8 @@ void health_init(health *h, uint32_t seed)
     h->magnesium = MG_NORMAL;
 
     h->brain_o2 = 1.0f;
+    h->brain_ref = 1.0f;
+    h->woke_s = DOWN_S;
     h->icp = 10.0f;
     h->conscious = CONS_ALERT;
     h->level = 1.0f;
@@ -4010,6 +4020,11 @@ static void step_brain(health *h, float cao2_rel, float dehyd, double dt)
     /* The brain bed's flow already carries its CO2 and oxygen reactivity
      * (brain_want above) and the pressure behind it. */
     h->brain_o2 = lag(h->brain_o2, h->brain_flow * cao2_rel, dt, brain_store_tau(h));
+    /* What the brain has been getting lately, for deciding whether a body
+     * that went down can get back up (step_consciousness). Twenty seconds
+     * is long enough to see a trend through the beat-to-beat wobble and
+     * short enough to follow a real recovery. */
+    h->brain_ref = lag(h->brain_ref, h->brain_o2, dt, 20.0);
     /* Starved neurons die at the pace of their metabolism, which falls with
      * temperature by a Q10 of about 2.3 (McCullough 1999, CREDITS.md):
      * five minutes without oxygen at 37 °C, about a quarter of an hour
@@ -4088,8 +4103,18 @@ static void step_brain(health *h, float cao2_rel, float dehyd, double dt)
     /* Someone who fainted comes round lying where they fell and stays
      * down a while: lying is what brought the blood back to the brain,
      * and getting up at once would only drop them again. */
+    /* Lying down is what brought the blood back, so the body only counts
+     * toward getting up while the brain is not losing ground on what it
+     * has lately been getting. A body still bleeding never stops losing
+     * it and stays where it fell, instead of rising on a timer, dropping
+     * its pressure as the column of blood comes back, and going down
+     * again: before this it cycled that way until it died (#125). The
+     * test is relative, since a damaged lung or a failing heart settles
+     * at its own lower delivery and must still be able to stand. */
+    if (cons < CONS_DROWSY) h->woke_s = 0.0f;
+    else h->woke_s = minf(DOWN_S, h->woke_s + fdt);
     if (cons < CONS_DROWSY) h->down = DOWN_S;
-    else h->down = maxf(0.0f, h->down - fdt);
+    else if (h->brain_o2 >= h->brain_ref * STAND_MARGIN) h->down = maxf(0.0f, h->down - fdt);
     h->conscious = cons;
 }
 
@@ -4780,8 +4805,8 @@ health_senses health_get_senses(const health *h)
     if (h->defib.shocks > 0) v.ragged *= 1.0f - 0.4f * expf(-h->defib.since_shock / 1.5f);
     /* Coming round: light first, smeared and doubled, hands slow, clearing
      * over several seconds. The down time starts on the waking step. */
-    if (health_awake(h) && h->down > 0.0f) {
-        v.surface = expf(-(DOWN_S - h->down) / 3.0f);
+    if (health_awake(h) && h->woke_s < DOWN_S) {
+        v.surface = expf(-h->woke_s / 3.0f);
         v.blur = maxf(v.blur, 0.8f * v.surface);
         v.doubled = maxf(v.doubled, 0.7f * v.surface);
         v.lag += 0.3f * v.surface;
@@ -5628,6 +5653,8 @@ static const wire_field HEALTH_FIELDS[] = {
     H(concussion),
     H(confusion),
     H(anoxic),
+    H(brain_ref),
+    H(woke_s),
     WIRE_I32R(health, spine_level, 0, SPINE_S5),
     WIRE_I32R(health, spine_complete, 0, 1),
     H(spine_shock),

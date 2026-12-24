@@ -161,6 +161,21 @@ Fainting on getting up:
   after rising.
 - **Coming round.** While the reflex's vagal tone stays above 0.08,
   consciousness is held below 0.3. Flat, a faint lasts about 12 s.
+- **Getting up is not a timer.** A body that came round stays down
+  `down` seconds (`DOWN_S`, 25, the last `SIT_S` of them sitting), but
+  that clock only runs while the brain is not losing ground: `brain_o2`
+  at or above `brain_ref` × `STAND_MARGIN` (0.98), where `brain_ref` is
+  a 20 s lag of the delivery itself. A body holding its own dips below
+  its own reference only in passing — a few per cent at the beat, at
+  worst about a twentieth where the circulation swings slowly, as a
+  failing heart's does — so the margin only delays it: knocked out, it
+  is up in about a minute, or two and a half with a damaged lung or a
+  failing heart. A body still bleeding never stops losing ground and so
+  stays where it fell. Before this it rose on the timer whatever its
+  blood volume, lost its pressure as the column of blood came back,
+  went down again, and cycled that way until it died. The haze of
+  surfacing has its own clock, `woke_s`, since it measures time since
+  coming round rather than fitness to stand.
 - **View.** Tunnel vision also follows the brain's oxygen:
   ramp(0.82 − b, 0, 0.2).
 
