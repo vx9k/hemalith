@@ -277,7 +277,7 @@ static void test_triggers(void)
     health *g = new_body(1);
     health_injure(g, health_debug_find("low-sugar"), BP_ABDOMEN);
     CHECK(g->glycogen > 100.0f);
-    live(g, &e, 1200.0);
+    live(g, &e, 180.0); /* ~1 game hour: it bites quickly */
     CHECK(g->serum.glucose < GLUCOSE_LOW);
     mem_free(g);
 
@@ -301,17 +301,38 @@ static void test_sugar_and_the_brain(void)
     CHECK(h->glycogen > 1000.0f); /* well fed throughout */
 
     health_injure(h, health_debug_find("low-sugar"), BP_ABDOMEN);
-    live(h, &e, 1800.0);
+    live(h, &e, 180.0); /* ~1 game hour */
     CHECK(h->serum.glucose < GLUCOSE_LOW);
     CHECK(h->conscious < CONS_ALERT); /* confused at least */
     CHECK(h->glycogen > 1000.0f);     /* with the stores still full */
 
     /* Once the insulin is gone the liver puts it back out of the stores
      * that were full all along, and the body comes round: hypoglycaemia
-     * is survivable, which is the point of it. */
-    live(h, &e, 3600.0);
+     * is survivable, which is the point of it. The dose is a long-acting
+     * one, so that takes most of a game day. */
+    live(h, &e, 1200.0);
     CHECK(h->serum.glucose > 4.5f);
     CHECK(h->conscious == CONS_ALERT);
+    mem_free(h);
+}
+
+/* The chemistry keeps the body's own hours, not the wall clock. A
+ * liver that has failed must yellow the blood within a game day or so,
+ * as hunger and healing move in game days; integrated in real seconds
+ * the bilirubin barely left normal while the body lived through weeks,
+ * and the organ failures were invisible in play. */
+static void test_survival_clock(void)
+{
+    health_env e = calm_env();
+    health *h = new_body(1);
+    CHECK(h->serum.bilirubin < 12.0f);
+    /* A day and a half of game time, which is about an hour of play. */
+    for (int i = 0; i < 18; i++) {
+        h->organ[ORG_LIVER] = 0.05f;
+        live(h, &e, 2.0 * 3600.0 / HEALTH_CLOCK);
+    }
+    CHECK(h->serum.bilirubin > 40.0f); /* ~11 on the wall clock */
+    CHECK(h->serum.clotting < 0.3f);
     mem_free(h);
 }
 
@@ -327,4 +348,5 @@ void test_chem_all(void)
     test_liver();
     test_triggers();
     test_sugar_and_the_brain();
+    test_survival_clock();
 }
